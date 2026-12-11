@@ -1,0 +1,2444 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="description" content="Büyükbaş sürü, küpe, hayvan profili, sağlık, süt ve besi takip uygulaması.">
+    <title>Büyükbaş Sürü Yönetim Sistemi - Süt & Besi Otomasyonu</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        emerald: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            200: '#a7f3d0',
+                            300: '#6ee7b7',
+                            400: '#34d399',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        },
+                        slate: {
+                            850: '#172033',
+                            900: '#0f172a',
+                            950: '#090d16'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .nav-active {
+            background-color: #059669;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25);
+        }
+        .subtab-active {
+            border-bottom: 2px solid #059669;
+            color: #047857;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased selection:bg-emerald-200 selection:text-emerald-900">
+
+    <!-- Bildirim Toast Alanı -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <!-- Özel Onay Modalı -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <div class="p-2.5 bg-amber-100 rounded-xl">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Onay Gerekiyor</h3>
+            </div>
+            <p id="confirm-message" class="text-slate-600 text-sm mb-6 leading-relaxed"></p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Vazgeç</button>
+                <button id="confirm-ok" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition shadow-sm">Evet, Onayla</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="min-h-screen flex flex-col lg:flex-row">
+        <!-- Mobil Üst Bar -->
+        <header class="lg:hidden bg-slate-900 text-white p-4 flex items-center justify-between sticky top-0 z-30 shadow-md">
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-600 p-2 rounded-xl">
+                    <i data-lucide="shield-check" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base leading-tight">SürüPro Büyükbaş</h1>
+                    <p class="text-xs text-slate-400">Süt & Besi Yönetimi</p>
+                </div>
+            </div>
+            <button id="mobile-menu-btn" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 transition">
+                <i data-lucide="menu" class="w-6 h-6"></i>
+            </button>
+        </header>
+
+        <!-- Sol Kenar Çubuğu (Sidebar) -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 transform -translate-x-full lg:relative lg:translate-x-0 transition duration-200 ease-in-out z-40 w-68 bg-slate-900 text-slate-200 flex flex-col justify-between shadow-2xl shrink-0">
+            <div>
+                <!-- Marka / İşletme Başlığı -->
+                <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-emerald-600 p-2.5 rounded-xl shadow-lg shadow-emerald-900/40">
+                            <i data-lucide="award" class="w-6 h-6 text-white"></i>
+                        </div>
+                        <div>
+                            <h1 class="font-bold text-lg tracking-tight text-white">SürüPro <span class="text-emerald-400">TR</span></h1>
+                            <span class="text-[11px] text-slate-400 font-medium uppercase tracking-wider">Büyükbaş Otomasyonu</span>
+                        </div>
+                    </div>
+                    <button id="close-sidebar-btn" class="lg:hidden text-slate-400 hover:text-white p-1">
+                        <i data-lucide="x" class="w-6 h-6"></i>
+                    </button>
+                </div>
+
+                <!-- Ana Navigasyon -->
+                <nav class="p-3.5 space-y-1">
+                    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white nav-active">
+                        <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+                        <span>Genel Bakış</span>
+                    </button>
+                    <button onclick="switchTab('herd')" data-tab="herd" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white">
+                        <i data-lucide="tag" class="w-4 h-4 shrink-0"></i>
+                        <span>Sürü & Küpe Kartları</span>
+                    </button>
+                    <button onclick="switchTab('reproduction')" data-tab="reproduction" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white">
+                        <i data-lucide="heart-handshake" class="w-4 h-4 shrink-0"></i>
+                        <span>Üreme & Gebelik</span>
+                    </button>
+                    <button onclick="switchTab('performance')" data-tab="performance" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white">
+                        <i data-lucide="milk" class="w-4 h-4 shrink-0"></i>
+                        <span>Süt Sağım & Besi Tartım</span>
+                    </button>
+                    <button onclick="switchTab('health')" data-tab="health" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white">
+                        <i data-lucide="syringe" class="w-4 h-4 shrink-0"></i>
+                        <span>Sağlık, Aşı & Arınma</span>
+                    </button>
+                    <button onclick="switchTab('feed')" data-tab="feed" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white">
+                        <i data-lucide="wheat" class="w-4 h-4 shrink-0"></i>
+                        <span>Rasyon & Yem Stoğu</span>
+                    </button>
+                    <button onclick="switchTab('finance')" data-tab="finance" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white">
+                        <i data-lucide="wallet" class="w-4 h-4 shrink-0"></i>
+                        <span>Gelir - Gider & Maliyet</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Alt Veri Yönetimi -->
+            <div class="p-4 border-t border-slate-800 space-y-2">
+                <div class="bg-slate-800/80 rounded-xl p-3 text-xs text-slate-300 border border-slate-700/60">
+                    <div class="flex items-center gap-2 font-semibold text-emerald-400 mb-1">
+                        <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+                        <span>Yerel Depolama Aktif</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400">Tüm sürü kayıtları cihazınızda anlık saklanır.</p>
+                </div>
+                <button onclick="resetDemoData()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition border border-slate-700">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span>Örnek Sürü Verisini Yükle</span>
+                </button>
+                <button onclick="clearAllData()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 transition border border-rose-900/50">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>Tüm Verileri Sıfırla</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Ana İçerik Alanı -->
+        <main class="flex-1 p-4 md:p-7 max-w-7xl mx-auto w-full overflow-x-hidden">
+            
+            <!-- Üst Başlık ve Tarih Barı -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-200">
+                <div>
+                    <h2 id="page-title" class="text-2xl font-bold text-slate-900">Genel Bakış</h2>
+                    <p id="page-subtitle" class="text-slate-500 text-sm mt-0.5">Büyükbaş sürü varlığı, günlük süt verimi ve kritik çiftlik uyarıları.</p>
+                </div>
+                <div class="flex items-center gap-2.5 self-start sm:self-auto">
+                    <div class="bg-white border border-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium shadow-sm flex items-center gap-2">
+                        <i data-lucide="calendar" class="w-4 h-4 text-emerald-600"></i>
+                        <span id="today-date-text"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================================================================= -->
+            <!-- 1. SEKME: GENEL BAKIŞ (DASHBOARD)                                 -->
+            <!-- ================================================================= -->
+            <section id="tab-dashboard" class="tab-content space-y-6">
+                <!-- Üst 4 Özet Kartı -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <!-- Kart 1: Toplam Büyükbaş -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Toplam Büyükbaş</span>
+                            <div class="p-2 bg-emerald-100 text-emerald-700 rounded-xl">
+                                <i data-lucide="tag" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <h3 id="dash-total-cattle" class="text-3xl font-extrabold text-slate-900">0</h3>
+                            <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Baş</span>
+                        </div>
+                        <p id="dash-cattle-dist" class="text-xs text-slate-500 mt-2 leading-relaxed">Yükleniyor...</p>
+                    </div>
+
+                    <!-- Kart 2: Günlük Süt Üretimi -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Son Günlük Süt</span>
+                            <div class="p-2 bg-sky-100 text-sky-700 rounded-xl">
+                                <i data-lucide="milk" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <h3 id="dash-daily-milk" class="text-3xl font-extrabold text-slate-900">0</h3>
+                            <span class="text-xs font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full">Litre</span>
+                        </div>
+                        <p id="dash-milk-avg" class="text-xs text-slate-500 mt-2">Sağmal başı ortalama: 0 Lt</p>
+                    </div>
+
+                    <!-- Kart 3: Gebe Hayvanlar & Yaklaşan Doğum -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Gebe Hayvanlar</span>
+                            <div class="p-2 bg-purple-100 text-purple-700 rounded-xl">
+                                <i data-lucide="heart-handshake" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <h3 id="dash-pregnant-count" class="text-3xl font-extrabold text-slate-900">0</h3>
+                            <span class="text-xs font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">Gebe</span>
+                        </div>
+                        <p id="dash-next-birth" class="text-xs text-slate-500 mt-2 truncate">Yaklaşan doğum yok</p>
+                    </div>
+
+                    <!-- Kart 4: Kritik Uyarılar -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Kritik Uyarılar</span>
+                            <div class="p-2 bg-rose-100 text-rose-700 rounded-xl">
+                                <i data-lucide="bell-ring" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <h3 id="dash-alert-count" class="text-3xl font-extrabold text-rose-600">0</h3>
+                            <span class="text-xs font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">Aktif Uyarı</span>
+                        </div>
+                        <p id="dash-alert-summary" class="text-xs text-slate-500 mt-2 truncate">Arınma, aşı, kuru dönem ve yem stoğu</p>
+                    </div>
+                </div>
+
+                <!-- Grafikler -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Sol 2 Kolon: Son 7 Gün Süt Verimi -->
+                    <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-900">Son 7 Günlük Süt Sağım Performansı</h3>
+                                <p class="text-xs text-slate-500">Sabah ve akşam toplam süt üretimi (Litre)</p>
+                            </div>
+                            <button onclick="switchTab('performance')" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 bg-emerald-50 px-3 py-1.5 rounded-lg">
+                                <span>Sağım Gir</span>
+                                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                        <div class="relative h-64 w-full">
+                            <canvas id="dashMilkChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Sağ 1 Kolon: Sürü Kategorik Dağılımı -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-900">Sürü Grup Dağılımı</h3>
+                                <p class="text-xs text-slate-500">Kategori bazlı hayvan sayıları</p>
+                            </div>
+                        </div>
+                        <div class="relative h-64 w-full flex items-center justify-center">
+                            <canvas id="dashHerdChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alt Paneller: Kritik Uyarılar Merkezi & Yaklaşan Takvim -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Kritik Uyarılar -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-slate-900 flex items-center gap-2">
+                                <i data-lucide="alert-octagon" class="w-5 h-5 text-rose-600"></i>
+                                <span>Anlık Çiftlik Uyarıları</span>
+                            </h3>
+                        </div>
+                        <div id="dash-alerts-list" class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                            <!-- JS ile doldurulacak -->
+                        </div>
+                    </div>
+
+                    <!-- Yaklaşan Kritik Tarihler (Doğum, Kuruya Çıkarma, Aşı) -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-slate-900 flex items-center gap-2">
+                                <i data-lucide="calendar-clock" class="w-5 h-5 text-emerald-600"></i>
+                                <span>Yaklaşan Doğum, Kuruya Çıkarma & Aşılar</span>
+                            </h3>
+                        </div>
+                        <div id="dash-upcoming-dates" class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                            <!-- JS ile doldurulacak -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================================= -->
+            <!-- 2. SEKME: SÜRÜ & KÜPE KARTLARI (HERD)                             -->
+            <!-- ================================================================= -->
+            <section id="tab-herd" class="tab-content hidden space-y-6">
+                <!-- Filtre ve Ekleme Barı -->
+                <div class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col lg:flex-row gap-3 justify-between">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="herd-search" onkeyup="renderHerd()" placeholder="Küpe no, ad veya ırk ara..." class="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <select id="herd-filter-group" onchange="renderHerd()" class="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="all">Tüm Gruplar / Kategoriler</option>
+                            <option value="Sağmal İnek">Sağmal İnek</option>
+                            <option value="Kuru İnek">Kuru İnek</option>
+                            <option value="Gebe Düve">Gebe Düve</option>
+                            <option value="Düve">Düve</option>
+                            <option value="Buzağı">Buzağı</option>
+                            <option value="Besi Danası">Besi Danası</option>
+                        </select>
+                        <select id="herd-filter-status" onchange="renderHerd()" class="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="all">Tüm Durumlar</option>
+                            <option value="Sağlıklı">Sağlıklı</option>
+                            <option value="Gebe">Gebe</option>
+                            <option value="Kuruda">Kuruda</option>
+                            <option value="Tedavide">Tedavide</option>
+                        </select>
+                    </div>
+                    <button onclick="openCattleModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2 shrink-0">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Yeni Büyükbaş Ekle</span>
+                    </button>
+                </div>
+
+                <!-- Sürü Tablosu -->
+                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                                    <th class="py-3.5 px-5">Küpe No / Adı</th>
+                                    <th class="py-3.5 px-5">Irk & Cinsiyet</th>
+                                    <th class="py-3.5 px-5">Kategori / Laktasyon</th>
+                                    <th class="py-3.5 px-5">Yaş & Canlı Ağırlık</th>
+                                    <th class="py-3.5 px-5">Durum</th>
+                                    <th class="py-3.5 px-5 text-right">İşlemler</th>
+                                </tr>
+                            </thead>
+                            <tbody id="herd-table-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- JS ile doldurulacak -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="herd-empty" class="hidden p-12 text-center">
+                        <i data-lucide="search-x" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+                        <h4 class="font-semibold text-slate-700">Eşleşen büyükbaş kaydı bulunamadı</h4>
+                        <p class="text-xs text-slate-500 mt-1">Filtreleri temizleyin veya yeni küpe kaydı oluşturun.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================================= -->
+            <!-- 3. SEKME: ÜREME, TOHUMLAMA & GEBELİK TAKİBİ (REPRODUCTION)        -->
+            <!-- ================================================================= -->
+            <section id="tab-reproduction" class="tab-content hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Sol: Tohumlama / Aşım Ekleme Formu -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm h-fit">
+                        <h3 class="font-bold text-lg text-slate-900 mb-1 flex items-center gap-2">
+                            <i data-lucide="sparkles" class="w-5 h-5 text-emerald-600"></i>
+                            <span>Tohumlama / Aşım Kaydı</span>
+                        </h3>
+                        <p class="text-xs text-slate-500 mb-4">Kızgınlık kontrolü (21. gün), kuruya çıkarma (220. gün) ve tahmini doğum (283. gün) otomatik hesaplanır.</p>
+                        
+                        <form id="repro-form" onsubmit="handleReproSubmit(event)" class="space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Dişi Hayvan (İnek / Düve) *</label>
+                                <select id="repro-cattle" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <!-- Dişi büyükbaşlar JS ile doldurulacak -->
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tohumlama Tarihi *</label>
+                                    <input type="date" id="repro-date" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tohumlama Sayısı</label>
+                                    <input type="number" min="1" max="10" value="1" id="repro-attempt" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Boğa / Sperma Adı & Kodu *</label>
+                                <input type="text" id="repro-bull" required placeholder="Örn: Holstein Boğa - STARBUCK (TR-06)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Yöntem & Veteriner Notu</label>
+                                <input type="text" id="repro-notes" placeholder="Suni tohumlama, kızgınlık belirtisi vb." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-sm font-semibold shadow-sm transition">
+                                Tohumlamayı Kaydet ve Hesapla
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Sağ 2 Kolon: Üreme & Gebelik Takip Listesi -->
+                    <div class="lg:col-span-2 space-y-4">
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex gap-2">
+                                <button onclick="filterRepro('all')" id="repro-f-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white">Tümü</button>
+                                <button onclick="filterRepro('Beklemede')" id="repro-f-Beklemede" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Kontrol Bekleyen</button>
+                                <button onclick="filterRepro('Gebe')" id="repro-f-Gebe" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Kesin Gebe</button>
+                            </div>
+                            <span class="text-xs text-slate-500 font-medium">Ortalama Gebelik Süresi: 283 Gün</span>
+                        </div>
+
+                        <div id="repro-list-container" class="space-y-3">
+                            <!-- JS ile doldurulacak -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================================= -->
+            <!-- 4. SEKME: SÜT SAĞIM & BESİ PERFORMANSI (PERFORMANCE)              -->
+            <!-- ================================================================= -->
+            <section id="tab-performance" class="tab-content hidden space-y-6">
+                <!-- Alt Sekme Seçici -->
+                <div class="bg-white px-6 pt-3 rounded-2xl border border-slate-200/90 shadow-sm flex gap-6">
+                    <button onclick="switchPerfSubtab('milk')" id="subtab-btn-milk" class="pb-3 text-sm subtab-active flex items-center gap-2">
+                        <i data-lucide="milk" class="w-4 h-4"></i>
+                        <span>Süt Sağım & Ciro Takibi</span>
+                    </button>
+                    <button onclick="switchPerfSubtab('fattening')" id="subtab-btn-fattening" class="pb-3 text-sm text-slate-500 hover:text-slate-800 flex items-center gap-2">
+                        <i data-lucide="scale" class="w-4 h-4"></i>
+                        <span>Besi Tartım & GCAA Hesabı</span>
+                    </button>
+                </div>
+
+                <!-- 4A. SÜT SAĞIM PANELİ -->
+                <div id="perf-panel-milk" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Sağım Giriş Formu -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm h-fit">
+                        <h3 class="font-bold text-lg text-slate-900 mb-4 flex items-center gap-2">
+                            <i data-lucide="droplets" class="w-5 h-5 text-sky-600"></i>
+                            <span>Günlük Sağım Kaydı</span>
+                        </h3>
+                        <form id="milk-form" onsubmit="handleMilkSubmit(event)" class="space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kayıt Kapsamı</label>
+                                <select id="milk-scope" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <option value="Genel Sürü Tankı">Genel Sürü Sağım Tankı</option>
+                                    <!-- Sağmal inekler de JS ile eklenecek -->
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Sabah Sağımı (Lt) *</label>
+                                    <input type="number" step="0.5" min="0" id="milk-morning" required placeholder="Örn: 185" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Akşam Sağımı (Lt) *</label>
+                                    <input type="number" step="0.5" min="0" id="milk-evening" required placeholder="Örn: 170" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Litre Satış Fiyatı (₺)</label>
+                                    <input type="number" step="0.1" min="0" id="milk-price" value="17.5" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tarih *</label>
+                                    <input type="date" id="milk-date" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Yağ / Protein / Kalite Notu</label>
+                                <input type="text" id="milk-notes" placeholder="Örn: %3.8 Yağ, %3.3 Protein, Soğutma OK" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-sm font-semibold shadow-sm transition">
+                                Sağım Verisini Kaydet
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Sağım Geçmişi Tablosu -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                        <div class="p-5 border-b border-slate-100 flex justify-between items-center">
+                            <h3 class="font-bold text-slate-900">Günlük Sağım & Tahmini Ciro Kayıtları</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                                        <th class="py-3.5 px-4">Tarih</th>
+                                        <th class="py-3.5 px-4">Kapsam</th>
+                                        <th class="py-3.5 px-4">Sabah / Akşam</th>
+                                        <th class="py-3.5 px-4">Toplam (Lt)</th>
+                                        <th class="py-3.5 px-4">Günlük Ciro</th>
+                                        <th class="py-3.5 px-4 text-right">Sil</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="milk-table-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- JS ile doldurulacak -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4B. BESİ TARTIM & GCAA PANELİ -->
+                <div id="perf-panel-fattening" class="hidden grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Tartım Giriş Formu -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm h-fit">
+                        <h3 class="font-bold text-lg text-slate-900 mb-1 flex items-center gap-2">
+                            <i data-lucide="trending-up" class="w-5 h-5 text-emerald-600"></i>
+                            <span>Canlı Ağırlık Tartımı Gir</span>
+                        </h3>
+                        <p class="text-xs text-slate-500 mb-4">Önceki tartıma göre Günlük Canlı Ağırlık Artışı (GCAA - gr/gün) otomatik hesaplanır.</p>
+                        <form id="weight-form" onsubmit="handleWeightSubmit(event)" class="space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Hayvan Seçin *</label>
+                                <select id="weight-cattle" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <!-- JS ile doldurulacak -->
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Yeni Ağırlık (Kg) *</label>
+                                    <input type="number" step="1" min="20" id="weight-kg" required placeholder="Örn: 540" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tartım Tarihi *</label>
+                                    <input type="date" id="weight-date" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kesim Hedef Ağırlığı (Kg)</label>
+                                <input type="number" step="10" min="300" id="weight-target" value="650" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-sm font-semibold shadow-sm transition">
+                                Tartımı Kaydet & GCAA Hesapla
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Tartım ve GCAA Tablosu -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                        <div class="p-5 border-b border-slate-100">
+                            <h3 class="font-bold text-slate-900">Besi & Gelişim Tartım Geçmişi (GCAA Analizi)</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                                        <th class="py-3.5 px-4">Küpe No</th>
+                                        <th class="py-3.5 px-4">Tarih</th>
+                                        <th class="py-3.5 px-4">Güncel Kilo</th>
+                                        <th class="py-3.5 px-4">GCAA (gr/gün)</th>
+                                        <th class="py-3.5 px-4">Hedefe Kalan</th>
+                                        <th class="py-3.5 px-4 text-right">Sil</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="weight-table-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- JS ile doldurulacak -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================================= -->
+            <!-- 5. SEKME: SAĞLIK, AŞI & SÜT ARINMA SÜRESİ (HEALTH)                -->
+            <!-- ================================================================= -->
+            <section id="tab-health" class="tab-content hidden space-y-6">
+                <!-- Aktif Süt Arınma Uyarısı Bannerı -->
+                <div id="withdrawal-alert-banner" class="hidden bg-rose-50 border-l-4 border-rose-600 p-4 rounded-r-2xl shadow-sm">
+                    <div class="flex items-start gap-3">
+                        <i data-lucide="ban" class="w-6 h-6 text-rose-600 shrink-0 mt-0.5"></i>
+                        <div>
+                            <h4 class="font-bold text-rose-900 text-sm">DİKKAT: Aktif Süt Arınma Süresi Olan Hayvanlar Mevcut!</h4>
+                            <p id="withdrawal-alert-text" class="text-xs text-rose-700 mt-1 leading-relaxed"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Sağlık / Tedavi / Aşı Formu -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm h-fit">
+                        <h3 class="font-bold text-lg text-slate-900 mb-4 flex items-center gap-2">
+                            <i data-lucide="stethoscope" class="w-5 h-5 text-emerald-600"></i>
+                            <span>Sağlık, Aşı veya Tedavi Ekle</span>
+                        </h3>
+                        <form id="health-form" onsubmit="handleHealthSubmit(event)" class="space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">İşlem / Hastalık / Aşı Türü *</label>
+                                <select id="health-category" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <option value="Şap Aşısı">Şap Aşısı</option>
+                                    <option value="Brusella Aşısı">Brusella Aşısı</option>
+                                    <option value="LSD (Sığır Çiçeği) Aşısı">LSD (Sığır Çiçeği) Aşısı</option>
+                                    <option value="Mastitis Tedavisi">Mastitis (Meme İltihabı) Tedavisi</option>
+                                    <option value="Antibiyotik / İlaç Tedavisi">Antibiyotik / İlaç Tedavisi</option>
+                                    <option value="İç-Dış Parazit Uygulaması">İç-Dış Parazit Uygulaması</option>
+                                    <option value="Tırnak Bakımı">Tırnak Bakımı</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Uygulanan Hayvan / Grup *</label>
+                                <select id="health-target" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <option value="Tüm Sürü">Tüm Sürü</option>
+                                    <option value="Sağmal İnek Grubu">Sağmal İnek Grubu</option>
+                                    <option value="Buzağı & Düve Grubu">Buzağı & Düve Grubu</option>
+                                    <!-- Bireysel küpeler JS ile eklenecek -->
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Uygulama / Plan Tarihi *</label>
+                                    <input type="date" id="health-date" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-rose-600 uppercase mb-1">Süt Arınma (Gün)</label>
+                                    <input type="number" min="0" max="60" value="0" id="health-withdrawal" class="w-full px-3 py-2.5 bg-rose-50/50 border border-rose-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" title="Sütün tanka katılmaması gereken gün sayısı">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kullanılan İlaç & Veteriner Notu</label>
+                                <textarea id="health-notes" rows="2" placeholder="İlaç adı, dozu, veteriner hekim..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                            </div>
+                            <div class="flex items-center gap-2 pt-1">
+                                <input type="checkbox" id="health-completed" checked class="w-4 h-4 text-emerald-600 rounded border-slate-300">
+                                <label for="health-completed" class="text-xs font-medium text-slate-700">Uygulama yapıldı (Planlı gelecek aşı ise işareti kaldırın)</label>
+                            </div>
+                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-sm font-semibold shadow-sm transition">
+                                Sağlık Kaydını Oluştur
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Sağlık Kayıtları Listesi -->
+                    <div class="lg:col-span-2 space-y-3" id="health-list-container">
+                        <!-- JS ile doldurulacak -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================================= -->
+            <!-- 6. SEKME: RASYON & YEM STOK YÖNETİMİ (FEED)                       -->
+            <!-- ================================================================= -->
+            <section id="tab-feed" class="tab-content hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Sol: Günlük Rasyon Hesaplayıcı -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm h-fit">
+                        <h3 class="font-bold text-lg text-slate-900 mb-1 flex items-center gap-2">
+                            <i data-lucide="calculator" class="w-5 h-5 text-emerald-600"></i>
+                            <span>Günlük Rasyon Hesaplayıcı</span>
+                        </h3>
+                        <p class="text-xs text-slate-500 mb-4">Grup ve hayvan sayısına göre günlük kaba ve kesif yem ihtiyacını hesaplayın.</p>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Hayvan Grubu Seçin</label>
+                                <select id="ration-group" onchange="calculateRation()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <option value="high_milk">Yüksek Verimli Sağmal İnek (25+ Lt)</option>
+                                    <option value="dry_cow">Kuru Dönem İnek / Gebe Düve</option>
+                                    <option value="fattening">Besi Danası (Yoğun Besi)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Gruptaki Hayvan Sayısı (Baş)</label>
+                                <input type="number" id="ration-count" value="10" min="1" max="1000" oninput="calculateRation()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+
+                            <div id="ration-result-box" class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-2.5 text-sm">
+                                <!-- JS ile doldurulacak -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sağ 2 Kolon: Yem Deposu & Stok Yönetimi -->
+                    <div class="lg:col-span-2 space-y-4">
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 class="font-bold text-slate-900">Yem Deposu & Stok Durumu</h3>
+                                <p class="text-xs text-slate-500">Kritik seviyenin altına düşen yemler kırmızı ile uyarılır.</p>
+                            </div>
+                            <button onclick="openFeedModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                <span>Yeni Yem Kalemi Ekle</span>
+                            </button>
+                        </div>
+
+                        <div id="feed-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- JS ile doldurulacak -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================================= -->
+            <!-- 7. SEKME: GELİR - GİDER & MALİYET ANALİZİ (FINANCE)               -->
+            <!-- ================================================================= -->
+            <section id="tab-finance" class="tab-content hidden space-y-6">
+                <!-- Finansal KPI Kartları -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
+                        <span class="text-xs font-semibold uppercase text-slate-500">Toplam Gelir</span>
+                        <h3 id="fin-income" class="text-2xl font-extrabold text-emerald-600 mt-1">₺0</h3>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
+                        <span class="text-xs font-semibold uppercase text-slate-500">Toplam Gider</span>
+                        <h3 id="fin-expense" class="text-2xl font-extrabold text-rose-600 mt-1">₺0</h3>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
+                        <span class="text-xs font-semibold uppercase text-slate-500">Net Kâr / Zarar</span>
+                        <h3 id="fin-net" class="text-2xl font-extrabold text-slate-900 mt-1">₺0</h3>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
+                        <span class="text-xs font-semibold uppercase text-slate-500">Yem Gideri Oranı</span>
+                        <h3 id="fin-feed-ratio" class="text-2xl font-extrabold text-amber-600 mt-1">%0</h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Toplam gider içindeki yem payı</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Gelir / Gider Kayıt Formu -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm h-fit">
+                        <h3 class="font-bold text-lg text-slate-900 mb-4 flex items-center gap-2">
+                            <i data-lucide="receipt" class="w-5 h-5 text-emerald-600"></i>
+                            <span>Kasa Hareketi Ekle</span>
+                        </h3>
+                        <form id="finance-form" onsubmit="handleFinanceSubmit(event)" class="space-y-3.5">
+                            <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="fin-type" value="income" checked onchange="updateFinCategories()" class="peer sr-only">
+                                    <div class="text-center py-2 rounded-lg text-xs font-bold text-slate-600 peer-checked:bg-emerald-600 peer-checked:text-white transition">+ GELİR</div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="fin-type" value="expense" onchange="updateFinCategories()" class="peer sr-only">
+                                    <div class="text-center py-2 rounded-lg text-xs font-bold text-slate-600 peer-checked:bg-rose-600 peer-checked:text-white transition">- GİDER</div>
+                                </label>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kategori *</label>
+                                <select id="fin-category" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <!-- JS ile doldurulacak -->
+                                </select>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tutar (₺) *</label>
+                                    <input type="number" step="1" min="1" id="fin-amount" required placeholder="0" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tarih *</label>
+                                    <input type="date" id="fin-date" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Açıklama *</label>
+                                <input type="text" id="fin-desc" required placeholder="Örn: Mandıra süt ödemesi, 5 ton mısır silajı..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+
+                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-sm font-semibold shadow-sm transition">
+                                İşlemi Kasaya İşle
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Kasa Hareketleri Tablosu -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                        <div class="p-5 border-b border-slate-100 flex justify-between items-center">
+                            <h3 class="font-bold text-slate-900">Gelir & Gider Defteri</h3>
+                            <select id="fin-filter" onchange="renderFinance()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+                                <option value="all">Tümü</option>
+                                <option value="income">Sadece Gelirler</option>
+                                <option value="expense">Sadece Giderler</option>
+                            </select>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                                        <th class="py-3.5 px-4">Tarih</th>
+                                        <th class="py-3.5 px-4">Kategori</th>
+                                        <th class="py-3.5 px-4">Açıklama</th>
+                                        <th class="py-3.5 px-4 text-right">Tutar</th>
+                                        <th class="py-3.5 px-4 text-right">Sil</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="finance-table-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- JS ile doldurulacak -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MODALLAR                                                          -->
+    <!-- ================================================================= -->
+
+    <!-- 1. BÜYÜKBAŞ EKLEME / DÜZENLEME MODALI -->
+    <div id="cattle-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 my-8">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                <h3 id="cattle-modal-title" class="text-lg font-bold text-slate-900">Yeni Büyükbaş Küpe Kaydı</h3>
+                <button onclick="closeCattleModal()" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="cattle-form" onsubmit="handleCattleSubmit(event)" class="space-y-4">
+                <input type="hidden" id="cattle-id">
+                <input type="hidden" id="cattle-photo-data">
+                <div class="flex flex-col sm:flex-row items-center gap-4 p-4 bg-emerald-50/60 border border-emerald-100 rounded-xl">
+                    <div class="w-24 h-24 rounded-xl bg-white border-2 border-dashed border-emerald-300 overflow-hidden flex items-center justify-center shrink-0">
+                        <img id="cattle-photo-preview" alt="Hayvan profil fotoğrafı önizleme" class="hidden w-full h-full object-cover">
+                        <div id="cattle-photo-placeholder" class="text-center text-emerald-700 px-2">
+                            <i data-lucide="camera" class="w-7 h-7 mx-auto mb-1"></i>
+                            <span class="text-[10px] font-semibold">Profil Fotoğrafı</span>
+                        </div>
+                    </div>
+                    <div class="flex-1 w-full">
+                        <label for="cattle-photo-file" class="block text-xs font-semibold text-slate-700 uppercase mb-1">Hayvan Profil Fotoğrafı</label>
+                        <input type="file" id="cattle-photo-file" accept="image/*" capture="environment" onchange="previewCattlePhoto(event)" class="w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-emerald-700">
+                        <p class="text-[11px] text-slate-500 mt-1">Telefondan fotoğraf çekebilir veya galeriden seçebilirsin. Fotoğraf hayvanın küpe kartına kaydedilir.</p>
+                        <button type="button" onclick="removeCattlePhoto()" class="mt-2 text-xs font-semibold text-rose-600 hover:text-rose-700">Fotoğrafı kaldır</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Küpe No (TR-...) *</label>
+                        <input type="text" id="cattle-tag" required placeholder="TR-45-1042" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Adı / Lakabı</label>
+                        <input type="text" id="cattle-name" placeholder="Örn: Sarıkız, Paşa" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Irkı *</label>
+                        <select id="cattle-breed" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="Holstein">Holstein (Siyah Alaca)</option>
+                            <option value="Simental">Simental (Fleckvieh)</option>
+                            <option value="Montofon">Montofon (Esmer)</option>
+                            <option value="Jersey">Jersey</option>
+                            <option value="Angus">Aberdeen Angus</option>
+                            <option value="Şarole">Şarole (Charolais)</option>
+                            <option value="Limuzin">Limuzin</option>
+                            <option value="Yerli Melez">Yerli / Kültür Melezi</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Cinsiyeti *</label>
+                        <select id="cattle-gender" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="Dişi">Dişi</option>
+                            <option value="Erkek">Erkek</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Grubu / Kategorisi *</label>
+                        <select id="cattle-group" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="Sağmal İnek">Sağmal İnek</option>
+                            <option value="Kuru İnek">Kuru İnek</option>
+                            <option value="Gebe Düve">Gebe Düve</option>
+                            <option value="Düve">Düve</option>
+                            <option value="Buzağı">Buzağı</option>
+                            <option value="Besi Danası">Besi Danası</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Sağlık / Üreme Durumu *</label>
+                        <select id="cattle-status" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="Sağlıklı">Sağlıklı</option>
+                            <option value="Gebe">Gebe</option>
+                            <option value="Kuruda">Kuruda</option>
+                            <option value="Tedavide">Tedavide</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Doğum Tarihi *</label>
+                        <input type="date" id="cattle-dob" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Canlı Ağırlık (Kg) *</label>
+                        <input type="number" id="cattle-weight" required min="25" max="1500" placeholder="580" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Laktasyon (Doğum) Sayısı</label>
+                        <input type="number" id="cattle-lactation" min="0" max="15" value="0" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Anne Küpe No (Soy Kütüğü)</label>
+                        <input type="text" id="cattle-mother" placeholder="TR-45-0812" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Baba Küpe / Boğa Adı</label>
+                        <input type="text" id="cattle-father" placeholder="Sperma Kodu / Boğa" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Özel Notlar</label>
+                    <textarea id="cattle-notes" rows="2" placeholder="Verim özellikleri, huy, doğum geçmişi..." class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeCattleModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200">İptal</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm">Küpe Kartını Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. HAYVAN DETAY & SOY KÜTÜĞÜ KARTI MODALI -->
+    <div id="detail-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 my-8">
+            <div class="flex items-start justify-between pb-4 border-b border-slate-100">
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <span id="det-tag" class="text-xl font-extrabold text-slate-900">TR-45-0000</span>
+                        <span id="det-status" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Sağlıklı</span>
+                    </div>
+                    <p id="det-sub" class="text-sm text-slate-500 mt-0.5">Irk • Grup • Yaş</p>
+                </div>
+                <button onclick="closeDetailModal()" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="detail-modal-body" class="py-4 space-y-5 text-sm">
+                <!-- JS ile detaylı kimlik, soy kütüğü, üreme, sağlık ve tartım geçmişi doldurulacak -->
+            </div>
+
+            <div class="flex justify-end pt-3 border-t border-slate-100">
+                <button onclick="closeDetailModal()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-slate-800 text-white hover:bg-slate-900">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. YEM STOK EKLEME MODALI -->
+    <div id="feed-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                <h3 class="text-lg font-bold text-slate-900">Yeni Yem Kalemi Ekle</h3>
+                <button onclick="closeFeedModal()" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="feed-form" onsubmit="handleFeedSubmit(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Yem Adı *</label>
+                    <input type="text" id="feed-name" required placeholder="Örn: Mısır Silajı, Süt Yemi (21 HP)" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Mevcut Stok (Kg) *</label>
+                        <input type="number" id="feed-stock" required min="0" placeholder="5000" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kritik Uyarı Sınırı (Kg) *</label>
+                        <input type="number" id="feed-min" required min="50" placeholder="1000" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Birim Maliyet (₺ / Kg)</label>
+                    <input type="number" step="0.05" id="feed-cost" required value="8.5" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeFeedModal()" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-600">İptal</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 text-white">Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. VERİ YAPISI VE VARSAYILAN GERÇEKÇİ BÜYÜKBAŞ ÇİFTLİK VERİLERİ
+        // =========================================================================
+        const STORAGE_KEY = 'surupro_buyukbas_v2';
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        function addDays(dateStr, days) {
+            const d = new Date(dateStr);
+            d.setDate(d.getDate() + days);
+            return d.toISOString().split('T')[0];
+        }
+
+        function getRelDate(offsetDays) {
+            return addDays(todayStr, offsetDays);
+        }
+
+        const defaultData = {
+            cattle: [
+                { id: 'c1', tag: 'TR-45-1001', name: 'Karakız', breed: 'Holstein', gender: 'Dişi', group: 'Sağmal İnek', status: 'Sağlıklı', dob: '2021-04-12', weight: 640, lactation: 3, mother: 'TR-45-0410', father: 'STARBUCK-HO', notes: 'Günlük ortalama 34 Lt yüksek süt verimi.' },
+                { id: 'c2', tag: 'TR-45-1004', name: 'Gülbahar', breed: 'Simental', gender: 'Dişi', group: 'Sağmal İnek', status: 'Gebe', dob: '2022-01-20', weight: 685, lactation: 2, mother: 'TR-45-0512', father: 'WILLE-SIM', notes: 'Süt yağ oranı %4.2, uysal.' },
+                { id: 'c3', tag: 'TR-45-1009', name: 'Alaca', breed: 'Holstein', gender: 'Dişi', group: 'Kuru İnek', status: 'Kuruda', dob: '2020-09-05', weight: 710, lactation: 4, mother: 'TR-45-0299', father: 'MOGUL-HO', notes: 'Doğuma 35 gün kaldı, kuru dönem rasyonunda.' },
+                { id: 'c4', tag: 'TR-45-1015', name: 'Yıldız', breed: 'Montofon', gender: 'Dişi', group: 'Sağmal İnek', status: 'Tedavide', dob: '2022-06-18', weight: 615, lactation: 2, mother: 'TR-45-0601', father: 'HUXOY-BS', notes: 'Sağ arka lobda hafif mastitis tedavisi görüyor.' },
+                { id: 'c5', tag: 'TR-45-2003', name: 'Boncuk', breed: 'Simental', gender: 'Dişi', group: 'Gebe Düve', status: 'Gebe', dob: '2024-08-14', weight: 520, lactation: 0, mother: 'TR-45-1004', father: 'HUTERA-SIM', notes: 'İlk gebeliği, doğum yaklaşıyor.' },
+                { id: 'c6', tag: 'TR-45-2011', name: 'Nazlı', breed: 'Jersey', gender: 'Dişi', group: 'Düve', status: 'Sağlıklı', dob: '2025-05-10', weight: 310, lactation: 0, mother: 'TR-45-0880', father: 'CHROME-JE', notes: 'Tohumlama ağırlığına ulaşmak üzere.' },
+                { id: 'c7', tag: 'TR-45-3001', name: 'Paşa', breed: 'Simental', gender: 'Erkek', group: 'Besi Danası', status: 'Sağlıklı', dob: '2025-04-02', weight: 545, lactation: 0, mother: 'TR-45-0711', father: 'GS-HERZOG', notes: '1. Padok yoğun besi grubu.' },
+                { id: 'c8', tag: 'TR-45-3004', name: 'Koca Yusuf', breed: 'Angus', gender: 'Erkek', group: 'Besi Danası', status: 'Sağlıklı', dob: '2025-05-15', weight: 510, lactation: 0, mother: 'TR-45-0745', father: 'ANGUS-PRO', notes: 'Yüksek günlük canlı ağırlık artışı.' },
+                { id: 'c9', tag: 'TR-45-4002', name: 'Fındık', breed: 'Holstein', gender: 'Dişi', group: 'Buzağı', status: 'Sağlıklı', dob: getRelDate(-45), weight: 78, lactation: 0, mother: 'TR-45-1001', father: 'KINGDOC-HO', notes: 'Biberonla günlük 6 Lt süt + buzağı başlangıç yemi.' }
+            ],
+            reproductions: [
+                { id: 'r1', cattleId: 'c2', tag: 'TR-45-1004', name: 'Gülbahar', date: getRelDate(-205), attempt: 1, bull: 'WILLE-SIM (Simental)', status: 'Gebe', notes: 'Ultrason ile gebelik kesinleşti.' },
+                { id: 'r2', cattleId: 'c3', tag: 'TR-45-1009', name: 'Alaca', date: getRelDate(-248), attempt: 2, bull: 'MOGUL-HO (Holstein)', status: 'Gebe', notes: 'Kuruya çıkarıldı, doğuma 35 gün var.' },
+                { id: 'r3', cattleId: 'c5', tag: 'TR-45-2003', name: 'Boncuk', date: getRelDate(-268), attempt: 1, bull: 'HUTERA-SIM (Simental)', status: 'Gebe', notes: 'Doğum locasına alındı, meme indirmeye başladı.' },
+                { id: 'r4', cattleId: 'c1', tag: 'TR-45-1001', name: 'Karakız', date: getRelDate(-19), attempt: 1, bull: 'KINGDOC-HO (Cinsiyeti Belirlenmiş)', status: 'Beklemede', notes: '21. gün kızgınlık dönüşü takip edilecek.' }
+            ],
+            milkRecords: [
+                { id: 'm1', date: getRelDate(-6), scope: 'Genel Sürü Tankı', morning: 145, evening: 135, price: 17.5, notes: '%3.7 Yağ' },
+                { id: 'm2', date: getRelDate(-5), scope: 'Genel Sürü Tankı', morning: 148, evening: 138, price: 17.5, notes: '%3.8 Yağ' },
+                { id: 'm3', date: getRelDate(-4), scope: 'Genel Sürü Tankı', morning: 146, evening: 134, price: 17.5, notes: 'Soğutma tankı OK' },
+                { id: 'm4', date: getRelDate(-3), scope: 'Genel Sürü Tankı', morning: 152, evening: 142, price: 17.5, notes: 'Yeni silaj açıldı' },
+                { id: 'm5', date: getRelDate(-2), scope: 'Genel Sürü Tankı', morning: 155, evening: 144, price: 17.5, notes: '%3.9 Yağ, %3.3 Protein' },
+                { id: 'm6', date: getRelDate(-1), scope: 'Genel Sürü Tankı', morning: 154, evening: 146, price: 17.5, notes: 'Standart sağım' },
+                { id: 'm7', date: todayStr, scope: 'Genel Sürü Tankı', morning: 158, evening: 148, price: 17.5, notes: 'Bugünkü toplam tank sütü' }
+            ],
+            weightRecords: [
+                { id: 'w1', cattleId: 'c7', tag: 'TR-45-3001', date: getRelDate(-30), weight: 502, target: 650 },
+                { id: 'w2', cattleId: 'c7', tag: 'TR-45-3001', date: todayStr, weight: 545, target: 650 },
+                { id: 'w3', cattleId: 'c8', tag: 'TR-45-3004', date: getRelDate(-30), weight: 465, target: 650 },
+                { id: 'w4', cattleId: 'c8', tag: 'TR-45-3004', date: todayStr, weight: 510, target: 650 }
+            ],
+            healthRecords: [
+                { id: 'h1', category: 'Mastitis Tedavisi', target: 'TR-45-1015 (Yıldız)', date: getRelDate(-2), withdrawalDays: 7, notes: 'Meme içi antibiyotik tüp uygulandı. Sütü ayrı sağılacak!', completed: true },
+                { id: 'h2', category: 'Şap Aşısı', target: 'Tüm Sürü', date: getRelDate(4), withdrawalDays: 0, notes: 'Sonbahar dönemi rapel şap aşısı.', completed: false },
+                { id: 'h3', category: 'Brusella Aşısı', target: 'TR-45-4002 (Fındık)', date: getRelDate(12), withdrawalDays: 0, notes: 'Buzağı göz damlası brusella aşısı.', completed: false },
+                { id: 'h4', category: 'Tırnak Bakımı', target: 'Sağmal İnek Grubu', date: getRelDate(-10), withdrawalDays: 0, notes: 'Rutin 6 aylık tırnak kesimi ve göztaşı banyosu yapıldı.', completed: true }
+            ],
+            feeds: [
+                { id: 'f1', name: 'Mısır Silajı', stock: 18500, minStock: 5000, costPerKg: 2.4 },
+                { id: 'f2', name: 'Yonca Kuru Otu (Balya)', stock: 4200, minStock: 1500, costPerKg: 7.5 },
+                { id: 'f3', name: 'Süt Yemi (21 HP)', stock: 950, minStock: 1200, costPerKg: 13.8 },
+                { id: 'f4', name: 'Besi Geliştirme Yemi', stock: 2400, minStock: 1000, costPerKg: 12.9 },
+                { id: 'f5', name: 'Buğday Samanı', stock: 3600, minStock: 1000, costPerKg: 3.2 }
+            ],
+            finances: [
+                { id: 'fin1', type: 'income', category: 'Süt Satışı', amount: 52500, date: getRelDate(-5), desc: 'Mandıra 10 günlük süt hak edişi (3.000 Lt)' },
+                { id: 'fin2', type: 'expense', category: 'Yem Alımı', amount: 27600, date: getRelDate(-4), desc: '2 Ton 21 Protein Süt Yemi alımı' },
+                { id: 'fin3', type: 'expense', category: 'Veteriner / İlaç', amount: 3450, date: getRelDate(-2), desc: 'Mastitis ilaçları, vitamin ve aşı ödemesi' },
+                { id: 'fin4', type: 'expense', category: 'Sperma / Tohumlama', amount: 1800, date: getRelDate(-1), desc: 'Cinsiyeti belirlenmiş Holstein sperma bedeli' },
+                { id: 'fin5', type: 'income', category: 'Gübre Satışı', amount: 6500, date: getRelDate(-3), desc: 'Fermente büyükbaş çiftlik gübresi satışı' }
+            ]
+        };
+
+        let appData = loadData();
+        let currentReproFilter = 'all';
+        let dashMilkChart = null;
+        let dashHerdChart = null;
+
+        function loadData() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                try {
+                    return JSON.parse(raw);
+                } catch (e) {
+                    console.error('Veri okuma hatası:', e);
+                }
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultData));
+            return JSON.parse(JSON.stringify(defaultData));
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            refreshAll();
+        }
+
+        // =========================================================================
+        // 2. YARDIMCI FONKSİYONLAR (TARİH, YAŞ, BİLDİRİM, ONAY)
+        // =========================================================================
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const bg = type === 'success' ? 'bg-slate-900 text-white border-emerald-500' : (type === 'error' ? 'bg-rose-700 text-white border-rose-400' : 'bg-slate-800 text-white border-slate-600');
+            const icon = type === 'success' ? 'check-circle-2' : (type === 'error' ? 'alert-circle' : 'info');
+            el.className = `${bg} border-l-4 px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-sm font-medium transition-all duration-300 translate-y-2 opacity-0`;
+            el.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 text-emerald-400 shrink-0"></i><span>${msg}</span>`;
+            container.appendChild(el);
+            lucide.createIcons();
+            requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 3200);
+        }
+
+        function customConfirm(title, message, callback) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const okBtn = document.getElementById('confirm-ok');
+            const cancelBtn = document.getElementById('confirm-cancel');
+            const close = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+            okBtn.onclick = () => { close(); callback(); };
+            cancelBtn.onclick = close;
+        }
+
+        function formatTRDate(dateStr) {
+            if (!dateStr) return '-';
+            const p = dateStr.split('-');
+            return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : dateStr;
+        }
+
+        function diffDays(dateA, dateB) {
+            const a = new Date(dateA);
+            const b = new Date(dateB);
+            return Math.round((b - a) / (1000 * 60 * 60 * 24));
+        }
+
+        function formatMoney(num) {
+            return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(num || 0);
+        }
+
+        function calcAgeText(dobStr) {
+            if (!dobStr) return '-';
+            const dob = new Date(dobStr);
+            const now = new Date();
+            let months = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
+            if (months <= 0) {
+                const days = Math.max(1, diffDays(dobStr, todayStr));
+                return `${days} Günlük`;
+            }
+            if (months < 12) return `${months} Aylık`;
+            const y = Math.floor(months / 12);
+            const m = months % 12;
+            return m > 0 ? `${y} Yaş ${m} Ay` : `${y} Yaşında`;
+        }
+
+        // =========================================================================
+        // 3. NAVİGASYON YÖNETİMİ
+        // =========================================================================
+        const tabHeaders = {
+            dashboard: ['Genel Bakış', 'Büyükbaş sürü varlığı, günlük süt verimi ve kritik çiftlik uyarıları.'],
+            herd: ['Sürü & Küpe Kartları', 'Bireysel büyükbaş kimlik, soy kütüğü, laktasyon ve ağırlık kayıtları.'],
+            reproduction: ['Üreme, Tohumlama & Gebelik', 'Kızgınlık kontrolü (21. gün), kuruya çıkarma (220. gün) ve tahmini doğum (283. gün) takibi.'],
+            performance: ['Süt Sağım & Besi Performansı', 'Günlük sabah/akşam süt sağım cirosu ve besi hayvanları GCAA gelişim analizi.'],
+            health: ['Sağlık, Aşı & Süt Arınma Süresi', 'Aşı takvimi, hastalık tedavileri ve antibiyotik sonrası süt arınma geri sayımı.'],
+            feed: ['Rasyon & Yem Stok Yönetimi', 'Yem deposu stok uyarıları ve hayvan grubuna göre günlük rasyon hesaplayıcı.'],
+            finance: ['Gelir - Gider & Maliyet Analizi', 'Süt ve besi işletmesi kasa hareketleri, net kâr ve yem maliyet oranı.']
+        };
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.toggle('nav-active', btn.dataset.tab === tabId);
+            });
+
+            document.getElementById('page-title').textContent = tabHeaders[tabId][0];
+            document.getElementById('page-subtitle').textContent = tabHeaders[tabId][1];
+            document.getElementById('sidebar').classList.add('-translate-x-full');
+
+            if (tabId === 'dashboard') updateDashboardCharts();
+        }
+
+        document.getElementById('mobile-menu-btn').onclick = () => document.getElementById('sidebar').classList.remove('-translate-x-full');
+        document.getElementById('close-sidebar-btn').onclick = () => document.getElementById('sidebar').classList.add('-translate-x-full');
+
+        // =========================================================================
+        // 4. GENEL BAKIŞ (DASHBOARD)
+        // =========================================================================
+        function renderDashboard() {
+            const c = appData.cattle;
+            document.getElementById('dash-total-cattle').textContent = c.length;
+
+            const sagmal = c.filter(x => x.group === 'Sağmal İnek').length;
+            const kuru = c.filter(x => x.group === 'Kuru İnek').length;
+            const duve = c.filter(x => x.group === 'Düve' || x.group === 'Gebe Düve').length;
+            const buzag = c.filter(x => x.group === 'Buzağı').length;
+            const besi = c.filter(x => x.group === 'Besi Danası').length;
+
+            document.getElementById('dash-cattle-dist').textContent = `${sagmal} Sağmal • ${kuru} Kuru • ${duve} Düve • ${buzag} Buzağı • ${besi} Besi`;
+
+            // Son günlük süt
+            const sortedMilk = [...appData.milkRecords].sort((a, b) => b.date.localeCompare(a.date));
+            const lastMilk = sortedMilk[0];
+            const totalMilkToday = lastMilk ? (Number(lastMilk.morning) + Number(lastMilk.evening)) : 0;
+            document.getElementById('dash-daily-milk').textContent = totalMilkToday;
+            const avgPerCow = sagmal > 0 ? (totalMilkToday / sagmal).toFixed(1) : 0;
+            document.getElementById('dash-milk-avg').textContent = `Sağmal başı ortalama: ${avgPerCow} Lt (${lastMilk ? formatTRDate(lastMilk.date) : '-'})`;
+
+            // Gebe hayvanlar
+            const pregList = appData.reproductions.filter(r => r.status === 'Gebe').map(r => {
+                const birthDate = addDays(r.date, 283);
+                return { ...r, birthDate, daysLeft: diffDays(todayStr, birthDate) };
+            }).sort((a, b) => a.daysLeft - b.daysLeft);
+
+            document.getElementById('dash-pregnant-count').textContent = pregList.length;
+            document.getElementById('dash-next-birth').textContent = pregList.length > 0
+                ? `En yakın doğum: ${pregList[0].tag} (${pregList[0].daysLeft} gün kaldı)`
+                : 'Aktif gebe kaydı bulunmuyor';
+
+            // Kritik Uyarılar Oluşturma
+            const alerts = [];
+
+            // 1) Aktif Süt Arınma Uyarıları
+            appData.healthRecords.forEach(h => {
+                if (h.withdrawalDays > 0) {
+                    const endDate = addDays(h.date, Number(h.withdrawalDays));
+                    const rem = diffDays(todayStr, endDate);
+                    if (rem >= 0) {
+                        alerts.push({
+                            type: 'danger',
+                            icon: 'ban',
+                            title: `SÜT ARINMA UYARISI: ${h.target}`,
+                            desc: `${h.category} nedeniyle sütü tanka katılmamalı! Kalan süre: ${rem === 0 ? 'Son gün' : rem + ' gün'} (${formatTRDate(endDate)} tarihine kadar).`
+                        });
+                    }
+                }
+            });
+
+            // 2) 21. Gün Kızgınlık Kontrolü & 45. Gün Gebelik Muayenesi Uyarıları
+            appData.reproductions.filter(r => r.status === 'Beklemede').forEach(r => {
+                const daysSince = diffDays(r.date, todayStr);
+                if (daysSince >= 18 && daysSince <= 24) {
+                    alerts.push({
+                        type: 'warning',
+                        icon: 'flame',
+                        title: `Kızgınlık Kontrol Zamanı (21. Gün): ${r.tag}`,
+                        desc: `Tohumlama üzerinden ${daysSince} gün geçti. Tekrar kızgınlık gösterip göstermediğini gözlemleyin.`
+                    });
+                } else if (daysSince >= 45) {
+                    alerts.push({
+                        type: 'info',
+                        icon: 'stethoscope',
+                        title: `Gebelik Muayenesi Zamanı: ${r.tag}`,
+                        desc: `Tohumlama üzerinden ${daysSince} gün geçti. Ultrason/rektal muayene ile gebelik sonucunu güncelleyin.`
+                    });
+                }
+            });
+
+            // 3) Kuruya Çıkarma Zamanı Gelenler (Doğuma <= 65 gün kalan sağmal/gebe)
+            pregList.forEach(p => {
+                const animal = appData.cattle.find(x => x.id === p.cattleId);
+                if (animal && animal.group === 'Sağmal İnek' && p.daysLeft <= 65 && p.daysLeft > 0) {
+                    alerts.push({
+                        type: 'warning',
+                        icon: 'pause-circle',
+                        title: `Kuruya Çıkarma Zamanı: ${p.tag} (${p.name || ''})`,
+                        desc: `Tahmini doğuma ${p.daysLeft} gün kaldı. Meme sağlığı için sağımı durdurup Kuru İnek grubuna alın.`
+                    });
+                }
+            });
+
+            // 4) Kritik Yem Stoğu Uyarıları
+            appData.feeds.forEach(f => {
+                if (Number(f.stock) <= Number(f.minStock)) {
+                    alerts.push({
+                        type: 'danger',
+                        icon: 'wheat',
+                        title: `Kritik Yem Stoğu: ${f.name}`,
+                        desc: `Depoda yalnızca ${f.stock} kg kaldı (Kritik sınır: ${f.minStock} kg). Sipariş verilmeli.`
+                    });
+                }
+            });
+
+            document.getElementById('dash-alert-count').textContent = alerts.length;
+            const alertsEl = document.getElementById('dash-alerts-list');
+            if (alerts.length === 0) {
+                alertsEl.innerHTML = `<div class="p-6 text-center text-slate-400 text-sm">Şu an acil bir çiftlik uyarısı bulunmuyor.</div>`;
+            } else {
+                alertsEl.innerHTML = alerts.map(a => {
+                    const colors = a.type === 'danger' ? 'bg-rose-50 border-rose-200 text-rose-900' : (a.type === 'warning' ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-sky-50 border-sky-200 text-sky-900');
+                    const iconColor = a.type === 'danger' ? 'text-rose-600' : (a.type === 'warning' ? 'text-amber-600' : 'text-sky-600');
+                    return `
+                        <div class="p-3.5 rounded-xl border ${colors} flex items-start gap-3">
+                            <i data-lucide="${a.icon}" class="w-5 h-5 ${iconColor} shrink-0 mt-0.5"></i>
+                            <div>
+                                <h4 class="text-xs font-bold">${a.title}</h4>
+                                <p class="text-xs opacity-90 mt-0.5 leading-relaxed">${a.desc}</p>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Yaklaşan Kritik Tarihler (Doğumlar + Planlı Aşılar)
+            const upcomingEvents = [];
+            pregList.forEach(p => {
+                upcomingEvents.push({
+                    date: p.birthDate,
+                    days: p.daysLeft,
+                    badge: 'Tahmini Doğum',
+                    badgeClass: 'bg-purple-100 text-purple-800',
+                    title: `${p.tag} ${p.name ? '(' + p.name + ')' : ''} Buzağılama`,
+                    sub: `Boğa: ${p.bull}`
+                });
+            });
+            appData.healthRecords.filter(h => !h.completed).forEach(h => {
+                upcomingEvents.push({
+                    date: h.date,
+                    days: diffDays(todayStr, h.date),
+                    badge: 'Planlı Aşı/Bakım',
+                    badgeClass: 'bg-emerald-100 text-emerald-800',
+                    title: `${h.category} - ${h.target}`,
+                    sub: h.notes || 'Planlı sağlık uygulaması'
+                });
+            });
+            upcomingEvents.sort((a, b) => a.date.localeCompare(b.date));
+
+            const upcomingEl = document.getElementById('dash-upcoming-dates');
+            if (upcomingEvents.length === 0) {
+                upcomingEl.innerHTML = `<div class="p-6 text-center text-slate-400 text-sm">Yaklaşan planlı doğum veya aşı bulunmuyor.</div>`;
+            } else {
+                upcomingEl.innerHTML = upcomingEvents.slice(0, 6).map(ev => `
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${ev.badgeClass}">${ev.badge}</span>
+                                <span class="text-xs font-bold text-slate-800 truncate">${ev.title}</span>
+                            </div>
+                            <p class="text-xs text-slate-500 truncate mt-1">${ev.sub}</p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-xs font-bold text-slate-800">${formatTRDate(ev.date)}</div>
+                            <div class="text-[11px] font-semibold ${ev.days <= 7 ? 'text-rose-600' : 'text-emerald-600'}">
+                                ${ev.days < 0 ? Math.abs(ev.days) + ' gün geçti' : (ev.days === 0 ? 'Bugün' : ev.days + ' gün kaldı')}
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            updateDashboardCharts();
+            lucide.createIcons();
+        }
+
+        function updateDashboardCharts() {
+            // 1. Süt Grafiği
+            const ctx1 = document.getElementById('dashMilkChart');
+            if (ctx1) {
+                const last7 = [...appData.milkRecords].sort((a, b) => a.date.localeCompare(b.date)).slice(-7);
+                if (dashMilkChart) dashMilkChart.destroy();
+                dashMilkChart = new Chart(ctx1, {
+                    type: 'line',
+                    data: {
+                        labels: last7.map(m => formatTRDate(m.date)),
+                        datasets: [{
+                            label: 'Toplam Süt (Litre)',
+                            data: last7.map(m => Number(m.morning) + Number(m.evening)),
+                            borderColor: '#059669',
+                            backgroundColor: 'rgba(5, 150, 105, 0.12)',
+                            borderWidth: 3,
+                            pointBackgroundColor: '#059669',
+                            pointRadius: 4,
+                            tension: 0.35,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: false, grid: { color: '#f1f5f9' } },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            }
+
+            // 2. Sürü Dağılımı Grafiği
+            const ctx2 = document.getElementById('dashHerdChart');
+            if (ctx2) {
+                const groups = ['Sağmal İnek', 'Kuru İnek', 'Gebe Düve', 'Düve', 'Buzağı', 'Besi Danası'];
+                const counts = groups.map(g => appData.cattle.filter(x => x.group === g).length);
+                if (dashHerdChart) dashHerdChart.destroy();
+                dashHerdChart = new Chart(ctx2, {
+                    type: 'doughnut',
+                    data: {
+                        labels: groups,
+                        datasets: [{
+                            data: counts,
+                            backgroundColor: ['#059669', '#64748b', '#8b5cf6', '#38bdf8', '#f59e0b', '#e11d48'],
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '64%',
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 10, padding: 10, font: { family: 'Inter', size: 11 } } }
+                        }
+                    }
+                });
+            }
+        }
+
+        // =========================================================================
+        // 5. SÜRÜ & KÜPE KARTLARI (HERD)
+        // =========================================================================
+        function renderHerd() {
+            const q = document.getElementById('herd-search').value.toLowerCase();
+            const gFilter = document.getElementById('herd-filter-group').value;
+            const sFilter = document.getElementById('herd-filter-status').value;
+
+            const filtered = appData.cattle.filter(a => {
+                const matchQ = a.tag.toLowerCase().includes(q) || (a.name && a.name.toLowerCase().includes(q)) || a.breed.toLowerCase().includes(q);
+                const matchG = gFilter === 'all' || a.group === gFilter;
+                const matchS = sFilter === 'all' || a.status === sFilter;
+                return matchQ && matchG && matchS;
+            });
+
+            const tbody = document.getElementById('herd-table-body');
+            const empty = document.getElementById('herd-empty');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            tbody.innerHTML = filtered.map(a => {
+                let stBadge = 'bg-emerald-100 text-emerald-800';
+                if (a.status === 'Gebe') stBadge = 'bg-purple-100 text-purple-800';
+                if (a.status === 'Kuruda') stBadge = 'bg-slate-200 text-slate-700';
+                if (a.status === 'Tedavide') stBadge = 'bg-rose-100 text-rose-800';
+
+                return `
+                    <tr class="hover:bg-slate-50/90 transition">
+                        <td class="py-3.5 px-5">
+                            <button onclick="openDetailModal('${a.id}')" class="text-left group flex items-center gap-3">
+                                <div class="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                                    ${a.photo ? `<img src="${a.photo}" alt="${a.tag}" class="w-full h-full object-cover">` : `<i data-lucide="image" class="w-5 h-5 text-slate-400"></i>`}
+                                </div>
+                                <div>
+                                    <div class="font-bold text-slate-900 group-hover:text-emerald-700 transition flex items-center gap-1.5">
+                                        <span>${a.tag}</span>
+                                        <i data-lucide="external-link" class="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition"></i>
+                                    </div>
+                                    <div class="text-xs text-slate-500">${a.name || 'İsimsiz'}</div>
+                                </div>
+                            </button>
+                        </td>
+                        <td class="py-3.5 px-5">
+                            <div class="font-medium text-slate-800">${a.breed}</div>
+                            <div class="text-xs text-slate-500">${a.gender}</div>
+                        </td>
+                        <td class="py-3.5 px-5">
+                            <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">${a.group}</span>
+                            ${a.gender === 'Dişi' ? `<div class="text-xs text-slate-500 mt-1">${a.lactation}. Laktasyon</div>` : ''}
+                        </td>
+                        <td class="py-3.5 px-5">
+                            <div class="font-medium text-slate-800">${calcAgeText(a.dob)}</div>
+                            <div class="text-xs text-emerald-700 font-semibold">${a.weight} kg</div>
+                        </td>
+                        <td class="py-3.5 px-5">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${stBadge}">${a.status}</span>
+                        </td>
+                        <td class="py-3.5 px-5 text-right whitespace-nowrap">
+                            <button onclick="openDetailModal('${a.id}')" class="p-2 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition" title="Detay Kartı">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="openCattleModal('${a.id}')" class="p-2 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Düzenle">
+                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteCattle('${a.id}')" class="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Sil">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // HAYVAN PROFİL FOTOĞRAFI
+        // Fotoğraflar küçültülerek cihazın yerel kaydında saklanır.
+        // =========================================================================
+        function setCattlePhotoPreview(dataUrl) {
+            const img = document.getElementById('cattle-photo-preview');
+            const placeholder = document.getElementById('cattle-photo-placeholder');
+            if (dataUrl) {
+                img.src = dataUrl;
+                img.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+            } else {
+                img.removeAttribute('src');
+                img.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+            }
+        }
+
+        function previewCattlePhoto(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('Lütfen bir fotoğraf dosyası seçin.', 'error');
+                event.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                const image = new Image();
+                image.onload = () => {
+                    const maxSide = 700;
+                    const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(image.width * scale));
+                    canvas.height = Math.max(1, Math.round(image.height * scale));
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+                    const compressed = canvas.toDataURL('image/jpeg', 0.72);
+                    document.getElementById('cattle-photo-data').value = compressed;
+                    setCattlePhotoPreview(compressed);
+                };
+                image.onerror = () => showToast('Fotoğraf okunamadı. Başka bir fotoğraf deneyin.', 'error');
+                image.src = reader.result;
+            };
+            reader.onerror = () => showToast('Fotoğraf yüklenemedi.', 'error');
+            reader.readAsDataURL(file);
+        }
+
+        function removeCattlePhoto() {
+            document.getElementById('cattle-photo-data').value = '';
+            document.getElementById('cattle-photo-file').value = '';
+            setCattlePhotoPreview('');
+        }
+
+        function openCattleModal(id = null, prefill = null) {
+            const modal = document.getElementById('cattle-modal');
+            document.getElementById('cattle-form').reset();
+
+            if (id) {
+                const a = appData.cattle.find(x => x.id === id);
+                if (a) {
+                    document.getElementById('cattle-modal-title').textContent = `Küpe Kartını Düzenle: ${a.tag}`;
+                    document.getElementById('cattle-id').value = a.id;
+                    document.getElementById('cattle-tag').value = a.tag;
+                    document.getElementById('cattle-name').value = a.name || '';
+                    document.getElementById('cattle-breed').value = a.breed;
+                    document.getElementById('cattle-gender').value = a.gender;
+                    document.getElementById('cattle-group').value = a.group;
+                    document.getElementById('cattle-status').value = a.status;
+                    document.getElementById('cattle-dob').value = a.dob;
+                    document.getElementById('cattle-weight').value = a.weight;
+                    document.getElementById('cattle-lactation').value = a.lactation || 0;
+                    document.getElementById('cattle-mother').value = a.mother || '';
+                    document.getElementById('cattle-father').value = a.father || '';
+                    document.getElementById('cattle-notes').value = a.notes || '';
+                    document.getElementById('cattle-photo-data').value = a.photo || '';
+                    setCattlePhotoPreview(a.photo || '');
+                }
+            } else {
+                document.getElementById('cattle-modal-title').textContent = prefill ? 'Yeni Doğan Buzağı Kaydı' : 'Yeni Büyükbaş Küpe Kaydı';
+                document.getElementById('cattle-id').value = '';
+                document.getElementById('cattle-dob').value = todayStr;
+                document.getElementById('cattle-photo-data').value = '';
+                document.getElementById('cattle-photo-file').value = '';
+                setCattlePhotoPreview('');
+                if (prefill) {
+                    document.getElementById('cattle-group').value = 'Buzağı';
+                    document.getElementById('cattle-weight').value = 42;
+                    document.getElementById('cattle-mother').value = prefill.mother || '';
+                    document.getElementById('cattle-father').value = prefill.father || '';
+                    document.getElementById('cattle-notes').value = 'Çiftlikte yeni doğan buzağı.';
+                }
+            }
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeCattleModal() {
+            const modal = document.getElementById('cattle-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleCattleSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('cattle-id').value;
+            const obj = {
+                id: id || 'c' + Date.now(),
+                tag: document.getElementById('cattle-tag').value.trim().toUpperCase(),
+                name: document.getElementById('cattle-name').value.trim(),
+                breed: document.getElementById('cattle-breed').value,
+                gender: document.getElementById('cattle-gender').value,
+                group: document.getElementById('cattle-group').value,
+                status: document.getElementById('cattle-status').value,
+                dob: document.getElementById('cattle-dob').value,
+                weight: Number(document.getElementById('cattle-weight').value),
+                lactation: Number(document.getElementById('cattle-lactation').value || 0),
+                mother: document.getElementById('cattle-mother').value.trim(),
+                father: document.getElementById('cattle-father').value.trim(),
+                notes: document.getElementById('cattle-notes').value.trim(),
+                photo: document.getElementById('cattle-photo-data').value || ''
+            };
+
+            if (id) {
+                const idx = appData.cattle.findIndex(x => x.id === id);
+                if (idx !== -1) appData.cattle[idx] = obj;
+                showToast('Hayvan küpe kartı güncellendi.');
+            } else {
+                appData.cattle.unshift(obj);
+                showToast(`${obj.tag} sürüye eklendi.`);
+            }
+            closeCattleModal();
+            saveData();
+        }
+
+        function deleteCattle(id) {
+            customConfirm('Büyükbaş Kaydını Sil', 'Bu hayvanın küpe kartını kalıcı olarak silmek istiyor musunuz?', () => {
+                appData.cattle = appData.cattle.filter(x => x.id !== id);
+                saveData();
+                showToast('Küpe kaydı silindi.', 'info');
+            });
+        }
+
+        function openDetailModal(id) {
+            const a = appData.cattle.find(x => x.id === id);
+            if (!a) return;
+
+            document.getElementById('det-tag').textContent = `${a.tag} ${a.name ? '— ' + a.name : ''}`;
+            document.getElementById('det-status').textContent = a.status;
+            document.getElementById('det-sub').textContent = `${a.breed} • ${a.gender} • ${a.group} • ${calcAgeText(a.dob)}`;
+
+            // İlgili üreme kayıtları
+            const repros = appData.reproductions.filter(r => r.cattleId === a.id || r.tag === a.tag);
+            // İlgili tartımlar
+            const weights = appData.weightRecords.filter(w => w.cattleId === a.id || w.tag === a.tag).sort((x, y) => x.date.localeCompare(y.date));
+            // İlgili sağlık kayıtları
+            const healths = appData.healthRecords.filter(h => h.target.includes(a.tag) || h.target === 'Tüm Sürü');
+
+            let gcaaHtml = '<span class="text-slate-400">En az 2 tartım kaydı gerekli</span>';
+            if (weights.length >= 2) {
+                const first = weights[0];
+                const last = weights[weights.length - 1];
+                const d = Math.max(1, diffDays(first.date, last.date));
+                const gcaa = Math.round(((last.weight - first.weight) * 1000) / d);
+                gcaaHtml = `<span class="font-bold text-emerald-700">${gcaa} gr/gün</span> (${formatTRDate(first.date)} - ${formatTRDate(last.date)})`;
+            }
+
+            document.getElementById('detail-modal-body').innerHTML = `
+                <div class="flex items-center gap-4 p-4 bg-emerald-50/60 rounded-xl border border-emerald-100 mb-3">
+                    <div class="w-24 h-24 rounded-xl overflow-hidden bg-white border border-slate-200 shrink-0 flex items-center justify-center">
+                        ${a.photo ? `<img src="${a.photo}" alt="${a.tag}" class="w-full h-full object-cover">` : `<i data-lucide="image" class="w-8 h-8 text-slate-300"></i>`}
+                    </div>
+                    <div>
+                        <div class="text-xs uppercase tracking-wide font-semibold text-emerald-700">Hayvan Küpe Kartı</div>
+                        <div class="text-xl font-extrabold text-slate-900">${a.tag}</div>
+                        <div class="text-sm text-slate-600">${a.name || 'İsimsiz'} · ${a.breed}</div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                    <div><span class="text-xs text-slate-500 block">Doğum Tarihi</span><strong class="text-slate-800">${formatTRDate(a.dob)}</strong></div>
+                    <div><span class="text-xs text-slate-500 block">Canlı Ağırlık</span><strong class="text-emerald-700">${a.weight} kg</strong></div>
+                    <div><span class="text-xs text-slate-500 block">Laktasyon</span><strong class="text-slate-800">${a.lactation}</strong></div>
+                    <div><span class="text-xs text-slate-500 block">GCAA Ortalaması</span>${gcaaHtml}</div>
+                    <div class="col-span-2"><span class="text-xs text-slate-500 block">Anne Küpe No</span><strong class="text-slate-800">${a.mother || 'Bilinmiyor'}</strong></div>
+                    <div class="col-span-2"><span class="text-xs text-slate-500 block">Baba / Boğa Kodu</span><strong class="text-slate-800">${a.father || 'Bilinmiyor'}</strong></div>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-slate-800 mb-2">Tohumlama & Gebelik Geçmişi</h4>
+                    ${repros.length === 0 ? '<p class="text-xs text-slate-400">Kayıtlı tohumlama bulunmuyor.</p>' : repros.map(r => `
+                        <div class="p-3 bg-purple-50/60 border border-purple-100 rounded-xl text-xs flex justify-between items-center mb-1.5">
+                            <div><strong>${formatTRDate(r.date)}</strong> • Boğa: ${r.bull} (${r.attempt}. Tohumlama)</div>
+                            <span class="font-bold text-purple-800">${r.status} (Tahmini Doğum: ${formatTRDate(addDays(r.date, 283))})</span>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-slate-800 mb-2">Sağlık, Aşı & Tedavi Geçmişi</h4>
+                    ${healths.length === 0 ? '<p class="text-xs text-slate-400">Sağlık kaydı yok.</p>' : healths.map(h => `
+                        <div class="p-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs flex justify-between items-center mb-1.5">
+                            <div><strong>${h.category}</strong> — ${h.notes || ''}</div>
+                            <span class="text-slate-500">${formatTRDate(h.date)}</span>
+                        </div>
+                    `).join('')}
+                </div>
+
+                ${a.notes ? `<div class="p-3 bg-amber-50/70 border border-amber-200/70 rounded-xl text-xs text-slate-700"><strong>Not:</strong> ${a.notes}</div>` : ''}
+            `;
+
+            const modal = document.getElementById('detail-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeDetailModal() {
+            const modal = document.getElementById('detail-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // =========================================================================
+        // 6. ÜREME, TOHUMLAMA & GEBELİK TAKİBİ (REPRODUCTION)
+        // =========================================================================
+        function populateSelects() {
+            // Dişi büyükbaşlar (Tohumlama için)
+            const females = appData.cattle.filter(a => a.gender === 'Dişi');
+            const reproSelect = document.getElementById('repro-cattle');
+            reproSelect.innerHTML = females.map(f => `<option value="${f.id}">${f.tag} ${f.name ? '(' + f.name + ')' : ''} - ${f.group}</option>`).join('');
+
+            // Sağmal inekler (Süt sağım kapsamı için)
+            const milkScope = document.getElementById('milk-scope');
+            const cows = appData.cattle.filter(a => a.group === 'Sağmal İnek');
+            milkScope.innerHTML = `<option value="Genel Sürü Tankı">Genel Sürü Sağım Tankı (Toplu)</option>` +
+                cows.map(c => `<option value="${c.tag} (${c.name || 'İnek'})">${c.tag} ${c.name ? '(' + c.name + ')' : ''}</option>`).join('');
+
+            // Tartım hayvanları
+            const weightSelect = document.getElementById('weight-cattle');
+            weightSelect.innerHTML = appData.cattle.map(c => `<option value="${c.id}">${c.tag} ${c.name ? '(' + c.name + ')' : ''} - ${c.group} (${c.weight} kg)</option>`).join('');
+
+            // Sağlık hedefi
+            const healthTarget = document.getElementById('health-target');
+            healthTarget.innerHTML = `
+                <option value="Tüm Sürü">Tüm Sürü</option>
+                <option value="Sağmal İnek Grubu">Sağmal İnek Grubu</option>
+                <option value="Besi Danası Grubu">Besi Danası Grubu</option>
+                <option value="Buzağı & Düve Grubu">Buzağı & Düve Grubu</option>
+            ` + appData.cattle.map(c => `<option value="${c.tag} (${c.name || c.group})">${c.tag} ${c.name ? '(' + c.name + ')' : ''}</option>`).join('');
+        }
+
+        function handleReproSubmit(e) {
+            e.preventDefault();
+            const cattleId = document.getElementById('repro-cattle').value;
+            const animal = appData.cattle.find(a => a.id === cattleId);
+            if (!animal) return;
+
+            const newRepro = {
+                id: 'r' + Date.now(),
+                cattleId: animal.id,
+                tag: animal.tag,
+                name: animal.name,
+                date: document.getElementById('repro-date').value,
+                attempt: Number(document.getElementById('repro-attempt').value),
+                bull: document.getElementById('repro-bull').value.trim(),
+                status: 'Beklemede',
+                notes: document.getElementById('repro-notes').value.trim()
+            };
+
+            appData.reproductions.unshift(newRepro);
+            document.getElementById('repro-bull').value = '';
+            document.getElementById('repro-notes').value = '';
+            saveData();
+            showToast(`${animal.tag} için tohumlama kaydı eklendi.`);
+        }
+
+        function updateReproStatus(id, newStatus) {
+            const repro = appData.reproductions.find(r => r.id === id);
+            if (!repro) return;
+            repro.status = newStatus;
+
+            const animal = appData.cattle.find(a => a.id === repro.cattleId);
+            if (animal) {
+                if (newStatus === 'Gebe') {
+                    animal.status = 'Gebe';
+                    if (animal.group === 'Düve') animal.group = 'Gebe Düve';
+                } else if (newStatus === 'Boş' || newStatus === 'Düşük') {
+                    animal.status = 'Sağlıklı';
+                } else if (newStatus === 'Doğum Yaptı') {
+                    animal.status = 'Sağlıklı';
+                    animal.group = 'Sağmal İnek';
+                    animal.lactation = Number(animal.lactation || 0) + 1;
+                }
+            }
+
+            saveData();
+            showToast(`Gebelik durumu "${newStatus}" olarak güncellendi.`);
+
+            if (newStatus === 'Doğum Yaptı') {
+                customConfirm('Yeni Doğan Buzağı Ekle', `${repro.tag} doğum yaptı olarak işaretlendi! Doğan buzağıyı şimdi küpe kartlarına eklemek ister misiniz?`, () => {
+                    openCattleModal(null, { mother: repro.tag, father: repro.bull });
+                });
+            }
+        }
+
+        function deleteRepro(id) {
+            appData.reproductions = appData.reproductions.filter(r => r.id !== id);
+            saveData();
+            showToast('Tohumlama kaydı silindi.', 'info');
+        }
+
+        function filterRepro(st) {
+            currentReproFilter = st;
+            ['all', 'Beklemede', 'Gebe'].forEach(k => {
+                const btn = document.getElementById(`repro-f-${k}`);
+                btn.className = k === st
+                    ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white'
+                    : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200';
+            });
+            renderRepro();
+        }
+
+        function renderRepro() {
+            let list = [...appData.reproductions].sort((a, b) => b.date.localeCompare(a.date));
+            if (currentReproFilter !== 'all') list = list.filter(r => r.status === currentReproFilter);
+
+            const container = document.getElementById('repro-list-container');
+            if (list.length === 0) {
+                container.innerHTML = `<div class="bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-400 text-sm">Bu filtrede üreme/tohumlama kaydı yok.</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map(r => {
+                const heatCheckDate = addDays(r.date, 21);
+                const pregCheckDate = addDays(r.date, 45);
+                const dryOffDate = addDays(r.date, 223); // Doğuma 60 gün kala
+                const birthDate = addDays(r.date, 283);
+                const daysToBirth = diffDays(todayStr, birthDate);
+
+                let badgeClass = 'bg-amber-100 text-amber-800';
+                if (r.status === 'Gebe') badgeClass = 'bg-purple-100 text-purple-800';
+                if (r.status === 'Doğum Yaptı') badgeClass = 'bg-emerald-100 text-emerald-800';
+                if (r.status === 'Boş' || r.status === 'Düşük') badgeClass = 'bg-rose-100 text-rose-800';
+
+                return `
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm space-y-3">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-extrabold text-base text-slate-900">${r.tag}</span>
+                                    <span class="text-sm text-slate-500">${r.name ? '(' + r.name + ')' : ''}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${badgeClass}">${r.status}</span>
+                                </div>
+                                <p class="text-xs text-slate-600 mt-1">
+                                    Tohumlama: <strong>${formatTRDate(r.date)}</strong> (${r.attempt}. Aşım) • Boğa: <strong>${r.bull}</strong>
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <select onchange="updateReproStatus('${r.id}', this.value)" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">
+                                    <option value="Beklemede" ${r.status === 'Beklemede' ? 'selected' : ''}>Kontrol Bekliyor</option>
+                                    <option value="Gebe" ${r.status === 'Gebe' ? 'selected' : ''}>Kesin Gebe</option>
+                                    <option value="Boş" ${r.status === 'Boş' ? 'selected' : ''}>Boş (Tutmadı)</option>
+                                    <option value="Doğum Yaptı" ${r.status === 'Doğum Yaptı' ? 'selected' : ''}>Doğum Yaptı</option>
+                                    <option value="Düşük" ${r.status === 'Düşük' ? 'selected' : ''}>Düşük / Abort</option>
+                                </select>
+                                <button onclick="deleteRepro('${r.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Otomatik Hesaplanan Kritik Tarihler Kutusu -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-xs">
+                            <div class="bg-slate-50 p-2.5 rounded-xl">
+                                <span class="text-[10px] text-slate-400 uppercase block">21. Gün Kızgınlık</span>
+                                <strong class="text-slate-700">${formatTRDate(heatCheckDate)}</strong>
+                            </div>
+                            <div class="bg-slate-50 p-2.5 rounded-xl">
+                                <span class="text-[10px] text-slate-400 uppercase block">45. Gün Muayene</span>
+                                <strong class="text-slate-700">${formatTRDate(pregCheckDate)}</strong>
+                            </div>
+                            <div class="bg-amber-50/70 p-2.5 rounded-xl">
+                                <span class="text-[10px] text-amber-700 uppercase block">Kuruya Çıkarma</span>
+                                <strong class="text-amber-900">${formatTRDate(dryOffDate)}</strong>
+                            </div>
+                            <div class="bg-purple-50/80 p-2.5 rounded-xl">
+                                <span class="text-[10px] text-purple-700 uppercase block">Tahmini Doğum</span>
+                                <strong class="text-purple-900">${formatTRDate(birthDate)}</strong>
+                                ${r.status === 'Gebe' ? `<span class="block text-[10px] font-bold text-purple-700 mt-0.5">${daysToBirth >= 0 ? daysToBirth + ' gün kaldı' : 'Doğum zamanı!'}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 7. SÜT SAĞIM & BESİ TARTIM PERFORMANSI (PERFORMANCE)
+        // =========================================================================
+        function switchPerfSubtab(sub) {
+            const milkPanel = document.getElementById('perf-panel-milk');
+            const fatPanel = document.getElementById('perf-panel-fattening');
+            const btnM = document.getElementById('subtab-btn-milk');
+            const btnF = document.getElementById('subtab-btn-fattening');
+
+            if (sub === 'milk') {
+                milkPanel.classList.remove('hidden');
+                milkPanel.classList.add('grid');
+                fatPanel.classList.add('hidden');
+                fatPanel.classList.remove('grid');
+                btnM.className = 'pb-3 text-sm subtab-active flex items-center gap-2';
+                btnF.className = 'pb-3 text-sm text-slate-500 hover:text-slate-800 flex items-center gap-2';
+            } else {
+                fatPanel.classList.remove('hidden');
+                fatPanel.classList.add('grid');
+                milkPanel.classList.add('hidden');
+                milkPanel.classList.remove('grid');
+                btnF.className = 'pb-3 text-sm subtab-active flex items-center gap-2';
+                btnM.className = 'pb-3 text-sm text-slate-500 hover:text-slate-800 flex items-center gap-2';
+            }
+        }
+
+        function handleMilkSubmit(e) {
+            e.preventDefault();
+            const newM = {
+                id: 'm' + Date.now(),
+                scope: document.getElementById('milk-scope').value,
+                morning: Number(document.getElementById('milk-morning').value),
+                evening: Number(document.getElementById('milk-evening').value),
+                price: Number(document.getElementById('milk-price').value),
+                date: document.getElementById('milk-date').value,
+                notes: document.getElementById('milk-notes').value.trim()
+            };
+            appData.milkRecords.unshift(newM);
+            document.getElementById('milk-morning').value = '';
+            document.getElementById('milk-evening').value = '';
+            document.getElementById('milk-notes').value = '';
+            saveData();
+            showToast('Günlük sağım verisi kaydedildi.');
+        }
+
+        function deleteMilk(id) {
+            appData.milkRecords = appData.milkRecords.filter(m => m.id !== id);
+            saveData();
+            showToast('Sağım kaydı silindi.', 'info');
+        }
+
+        function renderMilk() {
+            const sorted = [...appData.milkRecords].sort((a, b) => b.date.localeCompare(a.date));
+            const tbody = document.getElementById('milk-table-body');
+            if (sorted.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Sağım kaydı bulunmuyor.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = sorted.map(m => {
+                const total = Number(m.morning) + Number(m.evening);
+                const ciro = total * Number(m.price || 0);
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3.5 px-4 whitespace-nowrap font-medium text-slate-700">${formatTRDate(m.date)}</td>
+                        <td class="py-3.5 px-4 text-xs font-semibold text-slate-600">${m.scope}</td>
+                        <td class="py-3.5 px-4 text-xs text-slate-500">${m.morning} Lt / ${m.evening} Lt</td>
+                        <td class="py-3.5 px-4 font-extrabold text-sky-700">${total} Lt</td>
+                        <td class="py-3.5 px-4 font-bold text-emerald-700">${formatMoney(ciro)}</td>
+                        <td class="py-3.5 px-4 text-right">
+                            <button onclick="deleteMilk('${m.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function handleWeightSubmit(e) {
+            e.preventDefault();
+            const cattleId = document.getElementById('weight-cattle').value;
+            const animal = appData.cattle.find(a => a.id === cattleId);
+            if (!animal) return;
+
+            const newKg = Number(document.getElementById('weight-kg').value);
+            const date = document.getElementById('weight-date').value;
+            const target = Number(document.getElementById('weight-target').value || 650);
+
+            appData.weightRecords.push({
+                id: 'w' + Date.now(),
+                cattleId: animal.id,
+                tag: animal.tag,
+                date: date,
+                weight: newKg,
+                target: target
+            });
+
+            // Hayvanın güncel kilosunu da güncelle
+            animal.weight = newKg;
+
+            document.getElementById('weight-kg').value = '';
+            saveData();
+            showToast(`${animal.tag} için ${newKg} kg tartım kaydedildi.`);
+        }
+
+        function deleteWeight(id) {
+            appData.weightRecords = appData.weightRecords.filter(w => w.id !== id);
+            saveData();
+            showToast('Tartım kaydı silindi.', 'info');
+        }
+
+        function renderWeights() {
+            const sorted = [...appData.weightRecords].sort((a, b) => b.date.localeCompare(a.date));
+            const tbody = document.getElementById('weight-table-body');
+            if (sorted.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Tartım kaydı bulunmuyor.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = sorted.map(w => {
+                // Aynı hayvanın bu tartımdan önceki en son tartımını bul
+                const prevRecords = appData.weightRecords
+                    .filter(x => x.cattleId === w.cattleId && x.date < w.date)
+                    .sort((a, b) => b.date.localeCompare(a.date));
+
+                let gcaaBadge = `<span class="text-xs text-slate-400">İlk Tartım</span>`;
+                if (prevRecords.length > 0) {
+                    const prev = prevRecords[0];
+                    const days = Math.max(1, diffDays(prev.date, w.date));
+                    const gcaa = Math.round(((w.weight - prev.weight) * 1000) / days);
+                    const color = gcaa >= 1200 ? 'bg-emerald-100 text-emerald-800' : (gcaa >= 800 ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800');
+                    gcaaBadge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${color}">+${gcaa} gr/gün</span>`;
+                }
+
+                const rem = Math.max(0, (w.target || 650) - w.weight);
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3.5 px-4 font-bold text-slate-900">${w.tag}</td>
+                        <td class="py-3.5 px-4 text-slate-600">${formatTRDate(w.date)}</td>
+                        <td class="py-3.5 px-4 font-extrabold text-slate-800">${w.weight} kg</td>
+                        <td class="py-3.5 px-4">${gcaaBadge}</td>
+                        <td class="py-3.5 px-4 text-xs font-semibold ${rem === 0 ? 'text-emerald-600' : 'text-slate-500'}">
+                            ${rem === 0 ? 'Kesim Hedefine Ulaştı!' : rem + ' kg kaldı'}
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <button onclick="deleteWeight('${w.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 8. SAĞLIK, AŞI & SÜT ARINMA SÜRESİ (HEALTH)
+        // =========================================================================
+        function handleHealthSubmit(e) {
+            e.preventDefault();
+            const newH = {
+                id: 'h' + Date.now(),
+                category: document.getElementById('health-category').value,
+                target: document.getElementById('health-target').value,
+                date: document.getElementById('health-date').value,
+                withdrawalDays: Number(document.getElementById('health-withdrawal').value || 0),
+                notes: document.getElementById('health-notes').value.trim(),
+                completed: document.getElementById('health-completed').checked
+            };
+            appData.healthRecords.unshift(newH);
+            document.getElementById('health-notes').value = '';
+            document.getElementById('health-withdrawal').value = 0;
+            saveData();
+            showToast('Sağlık / aşı kaydı eklendi.');
+        }
+
+        function toggleHealthDone(id) {
+            const h = appData.healthRecords.find(x => x.id === id);
+            if (h) {
+                h.completed = !h.completed;
+                saveData();
+                showToast(h.completed ? 'Uygulama tamamlandı işaretlendi.' : 'Planlı takvime geri alındı.');
+            }
+        }
+
+        function deleteHealth(id) {
+            appData.healthRecords = appData.healthRecords.filter(x => x.id !== id);
+            saveData();
+            showToast('Sağlık kaydı silindi.', 'info');
+        }
+
+        function renderHealth() {
+            const sorted = [...appData.healthRecords].sort((a, b) => b.date.localeCompare(a.date));
+            const container = document.getElementById('health-list-container');
+            const banner = document.getElementById('withdrawal-alert-banner');
+            const bannerText = document.getElementById('withdrawal-alert-text');
+
+            // Aktif süt arınma süresi kontrolü
+            const activeWithdrawals = sorted.filter(h => {
+                if (!h.withdrawalDays || h.withdrawalDays <= 0) return false;
+                const end = addDays(h.date, Number(h.withdrawalDays));
+                return diffDays(todayStr, end) >= 0;
+            });
+
+            if (activeWithdrawals.length > 0) {
+                banner.classList.remove('hidden');
+                bannerText.innerHTML = activeWithdrawals.map(w => {
+                    const end = addDays(w.date, Number(w.withdrawalDays));
+                    const rem = diffDays(todayStr, end);
+                    return `• <strong>${w.target}</strong> (${w.category}) — Süt arınma bitiş: <strong>${formatTRDate(end)}</strong> (${rem} gün kaldı)`;
+                }).join('<br>');
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            if (sorted.length === 0) {
+                container.innerHTML = `<div class="bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-400 text-sm">Sağlık veya aşı kaydı bulunmuyor.</div>`;
+                return;
+            }
+
+            container.innerHTML = sorted.map(h => {
+                const endDate = h.withdrawalDays > 0 ? addDays(h.date, Number(h.withdrawalDays)) : null;
+                const remWithdrawal = endDate ? diffDays(todayStr, endDate) : -1;
+
+                return `
+                    <div class="bg-white p-5 rounded-2xl border ${remWithdrawal >= 0 ? 'border-rose-300 bg-rose-50/10' : 'border-slate-200/90'} shadow-sm flex items-start justify-between gap-4">
+                        <div class="flex items-start gap-3.5">
+                            <button onclick="toggleHealthDone('${h.id}')" class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition shrink-0 ${h.completed ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 hover:border-emerald-500'}">
+                                ${h.completed ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}
+                            </button>
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h4 class="font-bold text-slate-900">${h.category}</h4>
+                                    <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">${h.target}</span>
+                                    ${!h.completed ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-800">Planlı</span>' : ''}
+                                    ${remWithdrawal >= 0 ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-600 text-white animate-pulse">Süt Arınma: ${remWithdrawal} Gün Kaldı</span>` : ''}
+                                </div>
+                                ${h.notes ? `<p class="text-xs text-slate-600 mt-1.5">${h.notes}</p>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-end gap-2 shrink-0">
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">${formatTRDate(h.date)}</span>
+                            <button onclick="deleteHealth('${h.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 9. RASYON & YEM STOK YÖNETİMİ (FEED)
+        // =========================================================================
+        function calculateRation() {
+            const grp = document.getElementById('ration-group').value;
+            const count = Math.max(1, Number(document.getElementById('ration-count').value || 1));
+
+            // Baş başı günlük standart rasyon reçeteleri (kg)
+            const recipes = {
+                high_milk: {
+                    title: 'Yüksek Verimli Sağmal Rasyonu (Baş Başı)',
+                    items: [
+                        { name: 'Mısır Silajı', kg: 22, price: 2.4 },
+                        { name: 'Yonca Kuru Otu', kg: 4.5, price: 7.5 },
+                        { name: 'Süt Yemi (21 HP)', kg: 8.5, price: 13.8 },
+                        { name: 'Buğday Samanı', kg: 1.5, price: 3.2 }
+                    ]
+                },
+                dry_cow: {
+                    title: 'Kuru Dönem / Gebe Düve Rasyonu (Baş Başı)',
+                    items: [
+                        { name: 'Mısır Silajı', kg: 12, price: 2.4 },
+                        { name: 'Buğday Samanı', kg: 5.5, price: 3.2 },
+                        { name: 'Yonca Kuru Otu', kg: 2.0, price: 7.5 },
+                        { name: 'Kuru Dönem / Düve Yemi', kg: 2.5, price: 12.5 }
+                    ]
+                },
+                fattening: {
+                    title: 'Yoğun Besi Danası Rasyonu (Baş Başı)',
+                    items: [
+                        { name: 'Besi Geliştirme Yemi', kg: 9.5, price: 12.9 },
+                        { name: 'Mısır Silajı', kg: 10, price: 2.4 },
+                        { name: 'Buğday Samanı', kg: 2.5, price: 3.2 },
+                        { name: 'Yonca Kuru Otu', kg: 1.5, price: 7.5 }
+                    ]
+                }
+            };
+
+            const rec = recipes[grp];
+            let dailyTotalCost = 0;
+            let dailyTotalKg = 0;
+
+            const rowsHtml = rec.items.map(it => {
+                const totKg = (it.kg * count).toFixed(1);
+                const cost = it.kg * count * it.price;
+                dailyTotalCost += cost;
+                dailyTotalKg += it.kg * count;
+                return `
+                    <div class="flex justify-between text-xs py-1 border-b border-emerald-200/60">
+                        <span class="text-slate-700 font-medium">${it.name} (${it.kg} kg/baş)</span>
+                        <strong class="text-slate-900">${totKg} kg</strong>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('ration-result-box').innerHTML = `
+                <div class="font-bold text-emerald-900 text-xs uppercase tracking-wide">${count} Baş İçin Günlük Toplam İhtiyaç</div>
+                <div class="space-y-1">${rowsHtml}</div>
+                <div class="pt-2 flex justify-between items-center text-xs">
+                    <span class="text-slate-600">Toplam Yem Miktarı:</span>
+                    <strong class="text-slate-900">${dailyTotalKg.toFixed(0)} kg / gün</strong>
+                </div>
+                <div class="flex justify-between items-center text-sm bg-white p-2.5 rounded-lg border border-emerald-200">
+                    <span class="font-semibold text-slate-700">Tahmini Günlük Maliyet:</span>
+                    <strong class="text-emerald-700 text-base">${formatMoney(dailyTotalCost)}</strong>
+                </div>
+            `;
+        }
+
+        function openFeedModal() {
+            document.getElementById('feed-form').reset();
+            const m = document.getElementById('feed-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeFeedModal() {
+            const m = document.getElementById('feed-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function handleFeedSubmit(e) {
+            e.preventDefault();
+            appData.feeds.push({
+                id: 'f' + Date.now(),
+                name: document.getElementById('feed-name').value.trim(),
+                stock: Number(document.getElementById('feed-stock').value),
+                minStock: Number(document.getElementById('feed-min').value),
+                costPerKg: Number(document.getElementById('feed-cost').value)
+            });
+            closeFeedModal();
+            saveData();
+            showToast('Yeni yem kalemi depoya eklendi.');
+        }
+
+        function adjustFeedStock(id, delta) {
+            const f = appData.feeds.find(x => x.id === id);
+            if (!f) return;
+            f.stock = Math.max(0, Number(f.stock) + delta);
+            saveData();
+            showToast(`${f.name} stoğu güncellendi (${f.stock} kg).`);
+        }
+
+        function deleteFeed(id) {
+            appData.feeds = appData.feeds.filter(x => x.id !== id);
+            saveData();
+            showToast('Yem kalemi silindi.', 'info');
+        }
+
+        function renderFeeds() {
+            const grid = document.getElementById('feed-cards-grid');
+            grid.innerHTML = appData.feeds.map(f => {
+                const isLow = Number(f.stock) <= Number(f.minStock);
+                const pct = Math.min(100, Math.round((f.stock / (f.minStock * 2.5)) * 100));
+
+                return `
+                    <div class="bg-white p-5 rounded-2xl border ${isLow ? 'border-rose-300 bg-rose-50/15' : 'border-slate-200/90'} shadow-sm flex flex-col justify-between space-y-4">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <h4 class="font-bold text-slate-900">${f.name}</h4>
+                                    <span class="text-xs text-slate-500">Birim Maliyet: ₺${f.costPerKg} / kg</span>
+                                </div>
+                                ${isLow
+                                    ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Kritik Stok!</span>'
+                                    : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">Yeterli</span>'}
+                            </div>
+
+                            <div class="mt-4 flex items-baseline justify-between">
+                                <span class="text-2xl font-extrabold ${isLow ? 'text-rose-600' : 'text-slate-900'}">${f.stock.toLocaleString('tr-TR')} <span class="text-xs font-medium text-slate-500">kg</span></span>
+                                <span class="text-xs text-slate-400">Alt Sınır: ${f.minStock} kg</span>
+                            </div>
+
+                            <div class="w-full bg-slate-100 h-2 rounded-full mt-2 overflow-hidden">
+                                <div class="h-full rounded-full ${isLow ? 'bg-rose-500' : 'bg-emerald-500'}" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-3 border-t border-slate-100 gap-2">
+                            <div class="flex gap-1.5">
+                                <button onclick="adjustFeedStock('${f.id}', -250)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">-250 kg</button>
+                                <button onclick="adjustFeedStock('${f.id}', 1000)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700">+1 Ton</button>
+                            </div>
+                            <button onclick="deleteFeed('${f.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 10. GELİR - GİDER & MALİYET ANALİZİ (FINANCE)
+        // =========================================================================
+        const finCats = {
+            income: ['Süt Satışı', 'Canlı Hayvan / Besi Satışı', 'Buzağı Satışı', 'Gübre Satışı', 'Devlet Desteği / Buzağı Desteği', 'Diğer Gelir'],
+            expense: ['Yem Alımı', 'Veteriner / İlaç', 'Sperma / Tohumlama', 'İşçilik', 'Elektrik / Su / Bakım', 'Akaryakıt', 'Diğer Gider']
+        };
+
+        function updateFinCategories() {
+            const type = document.querySelector('input[name="fin-type"]:checked').value;
+            document.getElementById('fin-category').innerHTML = finCats[type].map(c => `<option value="${c}">${c}</option>`).join('');
+        }
+
+        function handleFinanceSubmit(e) {
+            e.preventDefault();
+            const type = document.querySelector('input[name="fin-type"]:checked').value;
+            appData.finances.unshift({
+                id: 'fin' + Date.now(),
+                type: type,
+                category: document.getElementById('fin-category').value,
+                amount: Number(document.getElementById('fin-amount').value),
+                date: document.getElementById('fin-date').value,
+                desc: document.getElementById('fin-desc').value.trim()
+            });
+            document.getElementById('fin-amount').value = '';
+            document.getElementById('fin-desc').value = '';
+            saveData();
+            showToast(type === 'income' ? 'Gelir kasaya işlendi.' : 'Gider kasaya işlendi.');
+        }
+
+        function deleteFinance(id) {
+            appData.finances = appData.finances.filter(x => x.id !== id);
+            saveData();
+            showToast('Kasa kaydı silindi.', 'info');
+        }
+
+        function renderFinance() {
+            const income = appData.finances.filter(x => x.type === 'income').reduce((s, x) => s + Number(x.amount), 0);
+            const expense = appData.finances.filter(x => x.type === 'expense').reduce((s, x) => s + Number(x.amount), 0);
+            const feedExpense = appData.finances.filter(x => x.type === 'expense' && x.category === 'Yem Alımı').reduce((s, x) => s + Number(x.amount), 0);
+            const net = income - expense;
+            const feedRatio = expense > 0 ? Math.round((feedExpense / expense) * 100) : 0;
+
+            document.getElementById('fin-income').textContent = formatMoney(income);
+            document.getElementById('fin-expense').textContent = formatMoney(expense);
+            const netEl = document.getElementById('fin-net');
+            netEl.textContent = formatMoney(net);
+            netEl.className = `text-2xl font-extrabold mt-1 ${net >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+            document.getElementById('fin-feed-ratio').textContent = `%${feedRatio}`;
+
+            const filter = document.getElementById('fin-filter').value;
+            const list = [...appData.finances].filter(x => filter === 'all' || x.type === filter).sort((a, b) => b.date.localeCompare(a.date));
+
+            const tbody = document.getElementById('finance-table-body');
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Kasa hareketi bulunamadı.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map(f => {
+                const isInc = f.type === 'income';
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3.5 px-4 whitespace-nowrap text-slate-600">${formatTRDate(f.date)}</td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold ${isInc ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${f.category}</span>
+                        </td>
+                        <td class="py-3.5 px-4 text-slate-700">${f.desc}</td>
+                        <td class="py-3.5 px-4 text-right font-bold whitespace-nowrap ${isInc ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${isInc ? '+' : '-'}${formatMoney(f.amount)}
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <button onclick="deleteFinance('${f.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 11. VERİ SIFIRLAMA & BAŞLATMA
+        // =========================================================================
+        function resetDemoData() {
+            customConfirm('Örnek Sürü Verisini Yükle', 'Mevcut verilerinizin üzerine örnek büyükbaş süt ve besi sürüsü verileri yüklenecektir. Devam edilsin mi?', () => {
+                appData = JSON.parse(JSON.stringify(defaultData));
+                saveData();
+                showToast('Örnek büyükbaş çiftlik verileri yüklendi.');
+            });
+        }
+
+        function clearAllData() {
+            customConfirm('Tüm Verileri Sıfırla', 'Tüm küpe kayıtları, tohumlama, süt, tartım ve kasa verileri kalıcı olarak silinecek. Emin misiniz?', () => {
+                appData = { cattle: [], reproductions: [], milkRecords: [], weightRecords: [], healthRecords: [], feeds: [], finances: [] };
+                saveData();
+                showToast('Tüm veriler sıfırlandı.', 'info');
+            });
+        }
+
+        function refreshAll() {
+            populateSelects();
+            renderDashboard();
+            renderHerd();
+            renderRepro();
+            renderMilk();
+            renderWeights();
+            renderHealth();
+            renderFeeds();
+            calculateRation();
+            renderFinance();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const opts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('today-date-text').textContent = new Date().toLocaleDateString('tr-TR', opts);
+
+            document.getElementById('repro-date').value = todayStr;
+            document.getElementById('milk-date').value = todayStr;
+            document.getElementById('weight-date').value = todayStr;
+            document.getElementById('health-date').value = todayStr;
+            document.getElementById('fin-date').value = todayStr;
+
+            updateFinCategories();
+            refreshAll();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
